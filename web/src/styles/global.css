@@ -1,42 +1,48 @@
 /* ==========================================================================
-   ICPS LabHub — Teek-aligned Vibrant Design Tokens (Light & Dark)
+   ICPS LabHub — Balanced 60-30-10 Cobalt-Sky & Emerald-Teal Tokens (Light & Dark)
    ========================================================================== */
 :root {
-  /* Teek Vibrant Sapphire Palette (Light) */
-  --vp-c-bg: #f8faff;
-  --vp-c-bg-alt: #f1f5fe;
+  /* Clean Neutral Chrome + High-Saturation Blue & Emerald Accents (Light) */
+  --vp-c-bg: #f8fafc;
+  --vp-c-bg-alt: #ffffff;
   --vp-c-bg-elv: #ffffff;
-  --vp-c-bg-soft: #eef2fd;
+  --vp-c-bg-soft: #f4f7fb;
 
-  --vp-c-border: #c9d3eb;
-  --vp-c-divider: #dce3f4;
-  --vp-c-gutter: #dce3f4;
+  --vp-c-border: #c4d3e3;
+  --vp-c-divider: #dce5f0;
+  --vp-c-gutter: #dce5f0;
 
-  --vp-c-text-1: #1a2236;
-  --vp-c-text-2: #4b5772;
-  --vp-c-text-3: #76839e;
+  --vp-c-text-1: #0f172a;
+  --vp-c-text-2: #475569;
+  --vp-c-text-3: #64748b;
 
-  --vp-c-brand-1: #395ae3;
-  --vp-c-brand-2: #2546d8;
-  --vp-c-brand-3: #395ae3;
-  --vp-c-brand-soft: rgba(57, 90, 227, 0.14);
+  --vp-c-brand-1: #1d5ef0;
+  --vp-c-brand-2: #1e40af;
+  --vp-c-brand-3: #1d5ef0;
+  --vp-c-brand-soft: rgba(29, 94, 240, 0.11);
 
-  --vp-c-green-1: #0b9e40;
-  --vp-c-green-2: #16a34a;
-  --vp-c-green-soft: rgba(11, 158, 64, 0.12);
+  --labhub-sky-1: #0284c7;
+  --labhub-sky-2: #0ea5e9;
+  --labhub-sky-soft: #e0f2fe;
+  --labhub-sky-border: #7dd3fc;
 
-  --vp-c-yellow-1: #c27200;
-  --vp-c-yellow-2: #e68a00;
-  --vp-c-yellow-soft: rgba(230, 138, 0, 0.14);
+  --vp-c-green-1: #047857;
+  --vp-c-green-2: #059669;
+  --vp-c-green-soft: #dcfce7;
+  --vp-c-green-border: #6ee7b7;
 
-  --vp-c-red-1: #c9251b;
-  --vp-c-red-2: #d93126;
-  --vp-c-red-soft: rgba(217, 49, 38, 0.12);
+  --vp-c-yellow-1: #b45309;
+  --vp-c-yellow-2: #d97706;
+  --vp-c-yellow-soft: #fef3c7;
 
-  --vp-c-purple-1: #6d28d9;
-  --vp-c-purple-soft: rgba(109, 40, 217, 0.12);
+  --vp-c-red-1: #dc2626;
+  --vp-c-red-2: #ef4444;
+  --vp-c-red-soft: #fee2e2;
 
-  --vp-c-gray-soft: rgba(92, 106, 138, 0.1);
+  --vp-c-purple-1: #0f766e;
+  --vp-c-purple-soft: rgba(15, 118, 110, 0.12);
+
+  --vp-c-gray-soft: rgba(15, 23, 42, 0.06);
 
   --vp-font-family-base:
     'Punctuation SC', 'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
@@ -46,14 +52,26 @@
 
   --labhub-topbar-height: 64px;
   --labhub-sidebar-width: 256px;
-  --labhub-topbar-bg: linear-gradient(105deg, #f1edff 0%, #f7f8ff 56%, #edf3ff 100%);
-  --labhub-topbar-border: #d8d5ef;
+  --labhub-topbar-accent: linear-gradient(90deg, #1d4ed8 0%, #0284c7 52%, #059669 100%);
+  --labhub-topbar-bg: linear-gradient(96deg, #ffffff 0%, #f8fbff 64%, #f3fdf8 100%);
+  --labhub-topbar-border: #dce5f0;
+  --labhub-topbar-shadow: 0 1px 8px rgba(15, 23, 42, 0.05);
+  --labhub-topbar-divider: #e2e8f0;
+  --labhub-topbar-text: #0f172a;
+  --labhub-topbar-text-muted: #475569;
+  --labhub-topbar-pill-bg: linear-gradient(135deg, #1d4ed8 0%, #0ea5e9 100%);
+  --labhub-topbar-pill-text: #ffffff;
+  --labhub-topbar-pill-border: transparent;
+  --labhub-topbar-pill-shadow: 0 3px 10px rgba(29, 78, 216, 0.25);
+  --labhub-topbar-control-bg: #f8fafc;
+  --labhub-topbar-control-hover: #eff6ff;
+  --labhub-topbar-control-border: #d5e0ec;
 
   /* Semantic LabHub aliases */
-  --icps-bg: #f2f5fe;
+  --icps-bg: #eef3f8;
   --icps-surface: #ffffff;
-  --icps-surface-subtle: #f5f8ff;
-  --icps-card-shadow: 0 2px 10px rgba(30, 58, 138, 0.05);
+  --icps-surface-subtle: #f8fafc;
+  --icps-card-shadow: 0 1px 4px rgba(15, 23, 42, 0.04), 0 4px 14px rgba(15, 23, 42, 0.03);
   --icps-border: var(--vp-c-divider);
   --icps-border-strong: var(--vp-c-border);
   --icps-text: var(--vp-c-text-1);
@@ -62,97 +80,121 @@
   --icps-primary: var(--vp-c-brand-1);
   --icps-primary-hover: var(--vp-c-brand-2);
   --icps-primary-soft: var(--vp-c-brand-soft);
-  --icps-primary-border: #bfd0ff;
-  --icps-billing-bg: #eef3ff;
-  --icps-billing-header-bg: #dfe8ff;
-  --icps-billing-accent: #395ae3;
-  --icps-billing-value: #243db5;
+  --icps-primary-border: #93c5fd;
+  --icps-billing-bg: #eff6ff;
+  --icps-billing-bg-end: #ffffff;
+  --icps-billing-header-bg: #dbeafe;
+  --icps-billing-accent: #1d4ed8;
+  --icps-billing-value: #1e3a8a;
   --icps-success: var(--vp-c-green-1);
   --icps-warning: var(--vp-c-yellow-1);
   --icps-danger: var(--vp-c-red-1);
-  --icps-memory-accent: #6d28d9;
-  --icps-pss-accent: #0d9488;
+  --icps-memory-accent: #0284c7;
+  --icps-pss-accent: #059669;
+  --icps-progress-track-bg: #e2e8f0;
 
-  /* GPU accents stay distinct while matching the site's indigo-lavender palette. */
-  --icps-gpu-accent: #7567d8;
-  --icps-gpu-accent-strong: #5b4bb7;
-  --icps-gpu-group-bg: #f6f3ff;
-  --icps-gpu-header-bg: #ece8ff;
-  --icps-gpu-header-bg-end: #faf9ff;
-  --icps-gpu-soft: rgba(117, 103, 216, 0.1);
-  --icps-gpu-soft-strong: rgba(117, 103, 216, 0.16);
-  --icps-gpu-border: #d2cafa;
-  --icps-gpu-border-strong: #b3a7f0;
-  --icps-gpu-divider: #e4defb;
-  --icps-gpu-badge-bg: #6655c7;
+  /* GPU accents: saturated crisp emerald-teal against clean white cards */
+  --icps-gpu-accent: #059669;
+  --icps-gpu-accent-strong: #065f46;
+  --icps-gpu-group-bg: #effcf7;
+  --icps-gpu-header-bg: #dcf8ec;
+  --icps-gpu-header-bg-end: #f4fdf9;
+  --icps-gpu-soft: #e2faef;
+  --icps-gpu-soft-strong: #c6f3e0;
+  --icps-gpu-border: #7adbb9;
+  --icps-gpu-border-strong: #10b981;
+  --icps-gpu-divider: #b4ebd6;
+  --icps-gpu-badge-bg: linear-gradient(135deg, #047857 0%, #0d9488 100%);
+  --icps-gpu-badge-solid: #047857;
   --icps-gpu-badge-text: #ffffff;
-  --icps-gpu-card-shadow: 0 1px 3px rgba(91, 75, 183, 0.1);
+  --icps-gpu-card-shadow: 0 2px 8px rgba(5, 150, 105, 0.09);
 }
 
 html.dark,
 [data-theme='dark'] {
-  --vp-c-bg: #141622;
-  --vp-c-bg-alt: #11131d;
-  --vp-c-bg-elv: #1c1f2e;
-  --vp-c-bg-soft: #1b1e2d;
+  --vp-c-bg: #0b1220;
+  --vp-c-bg-alt: #0f172a;
+  --vp-c-bg-elv: #131e32;
+  --vp-c-bg-soft: #172338;
 
-  --vp-c-border: #323952;
-  --vp-c-divider: #2a2f44;
-  --vp-c-gutter: #23283b;
+  --vp-c-border: #2b3c57;
+  --vp-c-divider: #203048;
+  --vp-c-gutter: #19263a;
 
-  --vp-c-text-1: #e8ecf8;
-  --vp-c-text-2: #9ba6c2;
-  --vp-c-text-3: #6c7794;
+  --vp-c-text-1: #f1f5f9;
+  --vp-c-text-2: #94a3b8;
+  --vp-c-text-3: #64748b;
 
-  --vp-c-brand-1: #6d94e6;
-  --vp-c-brand-2: #85a7ee;
-  --vp-c-brand-3: #395ae3;
-  --vp-c-brand-soft: rgba(109, 148, 230, 0.2);
+  --vp-c-brand-1: #60a5fa;
+  --vp-c-brand-2: #93c5fd;
+  --vp-c-brand-3: #2563eb;
+  --vp-c-brand-soft: rgba(59, 130, 246, 0.18);
 
-  --vp-c-green-1: #4cd890;
-  --vp-c-green-2: #34d399;
-  --vp-c-green-soft: rgba(76, 216, 144, 0.16);
+  --labhub-sky-1: #38bdf8;
+  --labhub-sky-2: #7dd3fc;
+  --labhub-sky-soft: rgba(56, 189, 248, 0.16);
+  --labhub-sky-border: rgba(56, 189, 248, 0.36);
+
+  --vp-c-green-1: #34d399;
+  --vp-c-green-2: #10b981;
+  --vp-c-green-soft: rgba(16, 185, 129, 0.18);
+  --vp-c-green-border: rgba(52, 211, 153, 0.36);
 
   --vp-c-yellow-1: #fbbf24;
-  --vp-c-yellow-2: #eab308;
-  --vp-c-yellow-soft: rgba(234, 179, 8, 0.18);
+  --vp-c-yellow-2: #f59e0b;
+  --vp-c-yellow-soft: rgba(245, 158, 11, 0.18);
 
   --vp-c-red-1: #f87171;
-  --vp-c-red-2: #e85454;
-  --vp-c-red-soft: rgba(232, 84, 84, 0.18);
+  --vp-c-red-2: #ef4444;
+  --vp-c-red-soft: rgba(239, 68, 68, 0.18);
 
-  --vp-c-purple-1: #c4b5fd;
-  --vp-c-purple-soft: rgba(167, 139, 250, 0.18);
+  --vp-c-purple-1: #2dd4bf;
+  --vp-c-purple-soft: rgba(45, 212, 191, 0.18);
 
-  --vp-c-gray-soft: rgba(130, 145, 175, 0.16);
+  --vp-c-gray-soft: rgba(148, 163, 184, 0.12);
 
-  --labhub-topbar-bg: linear-gradient(105deg, #211d31 0%, #1d2030 56%, #1a2233 100%);
-  --labhub-topbar-border: #39354e;
+  --labhub-topbar-accent: linear-gradient(90deg, #3b82f6 0%, #0ea5e9 52%, #10b981 100%);
+  --labhub-topbar-bg: linear-gradient(96deg, #0f172a 0%, #111d33 64%, #0f222c 100%);
+  --labhub-topbar-border: #203048;
+  --labhub-topbar-shadow: 0 2px 12px rgba(2, 6, 23, 0.45);
+  --labhub-topbar-divider: #24354e;
+  --labhub-topbar-text: #f8fafc;
+  --labhub-topbar-text-muted: #94a3b8;
+  --labhub-topbar-pill-bg: linear-gradient(135deg, #2563eb 0%, #0ea5e9 100%);
+  --labhub-topbar-pill-text: #ffffff;
+  --labhub-topbar-pill-border: rgba(125, 211, 252, 0.35);
+  --labhub-topbar-pill-shadow: 0 3px 12px rgba(14, 165, 233, 0.28);
+  --labhub-topbar-control-bg: rgba(255, 255, 255, 0.06);
+  --labhub-topbar-control-hover: rgba(56, 189, 248, 0.16);
+  --labhub-topbar-control-border: #2b3c57;
 
-  --icps-bg: #141622;
-  --icps-surface: #1c1f2e;
-  --icps-surface-subtle: #222638;
+  --icps-bg: #0b1220;
+  --icps-surface: #131e32;
+  --icps-surface-subtle: #17243b;
   --icps-card-shadow: none;
-  --icps-primary-border: rgba(109, 148, 230, 0.38);
-  --icps-billing-bg: rgba(57, 90, 227, 0.2);
-  --icps-billing-header-bg: rgba(57, 90, 227, 0.28);
-  --icps-billing-accent: #6d94e6;
-  --icps-billing-value: #93b4ff;
-  --icps-memory-accent: #a78bfa;
-  --icps-pss-accent: #2dd4bf;
+  --icps-primary-border: rgba(96, 165, 250, 0.4);
+  --icps-billing-bg: rgba(37, 99, 235, 0.2);
+  --icps-billing-bg-end: rgba(19, 30, 50, 0.6);
+  --icps-billing-header-bg: rgba(37, 99, 235, 0.28);
+  --icps-billing-accent: #60a5fa;
+  --icps-billing-value: #93c5fd;
+  --icps-memory-accent: #38bdf8;
+  --icps-pss-accent: #34d399;
+  --icps-progress-track-bg: rgba(148, 163, 184, 0.18);
 
-  --icps-gpu-accent: #a99bff;
-  --icps-gpu-accent-strong: #c5bbff;
-  --icps-gpu-group-bg: rgba(137, 119, 245, 0.1);
-  --icps-gpu-header-bg: rgba(137, 119, 245, 0.18);
-  --icps-gpu-header-bg-end: rgba(137, 119, 245, 0.07);
-  --icps-gpu-soft: rgba(169, 155, 255, 0.12);
-  --icps-gpu-soft-strong: rgba(169, 155, 255, 0.2);
-  --icps-gpu-border: rgba(169, 155, 255, 0.34);
-  --icps-gpu-border-strong: rgba(169, 155, 255, 0.58);
-  --icps-gpu-divider: rgba(169, 155, 255, 0.22);
-  --icps-gpu-badge-bg: #6655c7;
-  --icps-gpu-badge-text: #f7f5ff;
+  --icps-gpu-accent: #10b981;
+  --icps-gpu-accent-strong: #6ee7b7;
+  --icps-gpu-group-bg: rgba(16, 185, 129, 0.11);
+  --icps-gpu-header-bg: rgba(16, 185, 129, 0.2);
+  --icps-gpu-header-bg-end: rgba(16, 185, 129, 0.06);
+  --icps-gpu-soft: rgba(52, 211, 153, 0.16);
+  --icps-gpu-soft-strong: rgba(52, 211, 153, 0.24);
+  --icps-gpu-border: rgba(52, 211, 153, 0.36);
+  --icps-gpu-border-strong: rgba(110, 231, 183, 0.58);
+  --icps-gpu-divider: rgba(52, 211, 153, 0.22);
+  --icps-gpu-badge-bg: linear-gradient(135deg, #059669 0%, #14b8a6 100%);
+  --icps-gpu-badge-solid: #059669;
+  --icps-gpu-badge-text: #ecfdf5;
   --icps-gpu-card-shadow: none;
 }
 
@@ -212,11 +254,23 @@ body,
   padding: 0 24px !important;
   background: var(--labhub-topbar-bg) !important;
   border-bottom: 1px solid var(--labhub-topbar-border);
+  box-shadow: var(--labhub-topbar-shadow);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
   line-height: 1 !important;
+}
+
+.labhub-topbar::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3.5px;
+  background: var(--labhub-topbar-accent);
+  pointer-events: none;
 }
 
 .labhub-top-left {
@@ -235,14 +289,18 @@ body,
   .labhub-top-left {
     width: var(--labhub-sidebar-width);
     padding: 0 20px;
-    border-right: 1px solid var(--vp-c-divider);
+    border-right: 1px solid var(--labhub-topbar-divider);
     height: 100%;
   }
 }
 
 .labhub-mobile-menu-btn {
-  color: var(--vp-c-text-2) !important;
+  color: var(--labhub-topbar-text) !important;
   flex-shrink: 0;
+}
+
+.labhub-mobile-menu-btn:hover {
+  background: var(--labhub-topbar-control-hover) !important;
 }
 
 .labhub-top-brand {
@@ -250,9 +308,9 @@ body,
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  color: var(--vp-c-text-1);
+  color: var(--labhub-topbar-text);
   font-size: 15px;
-  font-weight: 600;
+  font-weight: 650;
   letter-spacing: -0.01em;
   white-space: nowrap;
 }
@@ -263,25 +321,26 @@ body,
 }
 
 .icps-brand-mark {
-  width: 24px;
-  height: 24px;
-  border-radius: 6px;
-  background: linear-gradient(135deg, #395ae3 0%, #0ea5e9 100%);
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  background: linear-gradient(135deg, #1d4ed8 0%, #0284c7 52%, #059669 100%);
   color: #ffffff;
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 800;
   letter-spacing: 0.02em;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  box-shadow: 0 2px 8px rgba(2, 132, 199, 0.34);
 }
 
-/* Single-row VitePress text-link module nav */
+/* Vibrant pill module navigation inside bright sky-mint topbar */
 .labhub-module-nav {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   height: 100%;
   margin-right: auto;
   min-width: 0;
@@ -290,39 +349,45 @@ body,
 .labhub-module-link {
   position: relative;
   appearance: none;
-  border: 0;
+  border: 1px solid transparent;
   background: transparent;
-  color: var(--vp-c-text-1);
+  color: var(--labhub-topbar-text-muted);
   font-family: inherit;
   font-size: 14px;
   font-weight: 500;
-  padding: 0 12px;
-  height: 100%;
+  padding: 0 15px;
+  height: 36px;
+  border-radius: 999px;
   display: inline-flex;
   align-items: center;
   cursor: pointer;
   white-space: nowrap;
-  transition: color 0.2s ease;
+  transition: color 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
 }
 
 .labhub-module-link:hover {
   color: var(--vp-c-brand-1);
+  background: rgba(22, 119, 255, 0.08);
+}
+
+html.dark .labhub-module-link:hover,
+[data-theme='dark'] .labhub-module-link:hover {
+  color: #e0f2fe;
+  background: rgba(56, 189, 248, 0.14);
 }
 
 .labhub-module-link.is-active {
-  color: var(--vp-c-brand-1);
+  background: var(--labhub-topbar-pill-bg);
+  border-color: var(--labhub-topbar-pill-border);
+  color: var(--labhub-topbar-pill-text);
   font-weight: 600;
+  box-shadow: var(--labhub-topbar-pill-shadow);
 }
 
-.labhub-module-link.is-active::after {
-  content: '';
-  position: absolute;
-  left: 10px;
-  right: 10px;
-  bottom: 0;
-  height: 3px;
-  border-radius: 3px 3px 0 0;
-  background: linear-gradient(90deg, var(--vp-c-brand-1) 0%, #0ea5e9 100%);
+.labhub-module-link.is-active:hover {
+  background: var(--labhub-topbar-pill-bg);
+  color: var(--labhub-topbar-pill-text);
+  filter: brightness(1.04);
 }
 
 .labhub-top-utilities {
@@ -335,29 +400,30 @@ body,
 .labhub-top-divider {
   width: 1px;
   height: 20px;
-  background: var(--vp-c-divider);
+  background: var(--labhub-topbar-divider);
   flex-shrink: 0;
 }
 
 .labhub-icon-btn {
   appearance: none;
-  border: 0;
-  background: transparent;
+  border: 1px solid var(--labhub-topbar-control-border);
+  background: var(--labhub-topbar-control-bg);
   width: 32px;
   height: 32px;
-  border-radius: 6px;
+  border-radius: 8px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: var(--vp-c-text-2);
+  color: var(--labhub-topbar-text-muted);
   font-size: 15px;
   cursor: pointer;
-  transition: color 0.2s ease, background-color 0.2s ease;
+  transition: color 0.18s ease, background-color 0.18s ease, border-color 0.18s ease;
 }
 
 .labhub-icon-btn:hover {
-  color: var(--vp-c-text-1);
-  background: var(--vp-c-gray-soft);
+  color: var(--vp-c-brand-1);
+  background: var(--labhub-topbar-control-hover);
+  border-color: var(--labhub-sky-border);
 }
 
 .icps-lang-switcher {
@@ -373,18 +439,36 @@ body,
 
 .icps-lang-switcher .ant-radio-button-wrapper {
   font-size: 12px;
-  padding-inline: 8px;
-  height: 26px;
-  line-height: 24px;
-  border-color: var(--vp-c-divider);
-  background: var(--vp-c-bg-soft);
-  color: var(--vp-c-text-2);
+  padding-inline: 9px;
+  height: 28px;
+  line-height: 26px;
+  border-color: var(--labhub-topbar-control-border);
+  background: var(--labhub-topbar-control-bg);
+  color: var(--labhub-topbar-text-muted);
+}
+
+.icps-lang-switcher .ant-radio-button-wrapper:hover {
+  color: var(--vp-c-brand-1);
+  background: var(--labhub-topbar-control-hover);
+}
+
+.icps-lang-switcher .ant-radio-button-wrapper:not(:first-child)::before {
+  background-color: var(--labhub-topbar-control-border);
 }
 
 .icps-lang-switcher .ant-radio-button-wrapper-checked {
-  background: var(--vp-c-brand-3) !important;
-  border-color: var(--vp-c-brand-3) !important;
+  background: #1d5ef0 !important;
+  border-color: #1d5ef0 !important;
   color: #ffffff !important;
+  font-weight: 600;
+}
+
+html.dark .icps-lang-switcher .ant-radio-button-wrapper-checked,
+[data-theme='dark'] .icps-lang-switcher .ant-radio-button-wrapper-checked {
+  background: #2563eb !important;
+  border-color: #38bdf8 !important;
+  color: #ffffff !important;
+  font-weight: 600;
 }
 
 /* ==========================================================================
@@ -421,11 +505,12 @@ body,
 }
 
 .labhub-sider-group-title {
-  padding: 4px 0 8px;
-  font-size: 14px;
+  padding: 4px 10px 8px;
+  font-size: 12px;
   font-weight: 700;
-  line-height: 24px;
-  color: var(--vp-c-text-1);
+  letter-spacing: 0.04em;
+  line-height: 20px;
+  color: var(--vp-c-text-3);
 }
 
 .labhub-sider-list {
@@ -434,7 +519,7 @@ body,
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
 }
 
 .labhub-sider-item {
@@ -444,33 +529,43 @@ body,
 .labhub-sider-link {
   position: relative;
   appearance: none;
-  border: 0;
+  border: 1px solid transparent;
   background: transparent;
   width: 100%;
   text-align: left;
   font-family: inherit;
   font-size: 14px;
   font-weight: 500;
-  line-height: 24px;
+  line-height: 22px;
   color: var(--vp-c-text-2);
-  padding: 5px 8px 5px 10px;
-  border-radius: 6px;
+  padding: 7px 10px 7px 12px;
+  border-radius: 8px;
   display: flex;
   align-items: center;
   gap: 9px;
   cursor: pointer;
-  transition: color 0.2s ease, background-color 0.2s ease;
+  transition: color 0.18s ease, background-color 0.18s ease, border-color 0.18s ease;
 }
 
 .labhub-sider-link:hover {
   color: var(--vp-c-brand-1);
-  background: var(--vp-c-gray-soft);
+  background: var(--labhub-sky-soft);
 }
 
 .labhub-sider-link.is-active {
-  color: var(--vp-c-brand-1);
+  color: #1d4ed8;
   font-weight: 600;
-  background: var(--vp-c-brand-soft);
+  background: linear-gradient(90deg, #eff6ff 0%, #f0fdf8 100%);
+  border-color: #bfdbfe;
+  box-shadow: 0 1px 4px rgba(29, 78, 216, 0.08);
+}
+
+html.dark .labhub-sider-link.is-active,
+[data-theme='dark'] .labhub-sider-link.is-active {
+  color: #93c5fd;
+  background: linear-gradient(90deg, rgba(37, 99, 235, 0.2) 0%, rgba(16, 185, 129, 0.12) 100%);
+  border-color: rgba(96, 165, 250, 0.35);
+  box-shadow: none;
 }
 
 .labhub-sider-link.is-active::before {
@@ -479,14 +574,14 @@ body,
   left: -10px;
   top: 5px;
   bottom: 5px;
-  width: 3px;
+  width: 3.5px;
   border-radius: 2px;
-  background: var(--vp-c-brand-1);
+  background: linear-gradient(180deg, #1d4ed8 0%, #059669 100%);
 }
 
 .labhub-sider-icon {
   font-size: 14px;
-  opacity: 0.85;
+  opacity: 0.9;
   display: inline-flex;
   align-items: center;
   flex-shrink: 0;
@@ -502,16 +597,16 @@ body,
   flex: 1 1 auto;
   min-width: 0;
   background:
-    radial-gradient(560px 220px at 8% 0%, rgba(57, 90, 227, 0.08) 0%, transparent 72%),
-    radial-gradient(480px 200px at 92% 0%, rgba(14, 165, 233, 0.07) 0%, transparent 72%),
+    radial-gradient(620px 210px at 8% 0%, rgba(29, 94, 240, 0.07) 0%, transparent 72%),
+    radial-gradient(520px 190px at 92% 0%, rgba(5, 150, 105, 0.07) 0%, transparent 72%),
     var(--icps-bg);
 }
 
 html.dark .labhub-main,
 [data-theme='dark'] .labhub-main {
   background:
-    radial-gradient(560px 220px at 8% 0%, rgba(57, 90, 227, 0.15) 0%, transparent 72%),
-    radial-gradient(480px 200px at 92% 0%, rgba(14, 165, 233, 0.11) 0%, transparent 72%),
+    radial-gradient(620px 210px at 8% 0%, rgba(37, 99, 235, 0.14) 0%, transparent 72%),
+    radial-gradient(520px 190px at 92% 0%, rgba(16, 185, 129, 0.11) 0%, transparent 72%),
     var(--icps-bg);
 }
 
@@ -555,9 +650,10 @@ html.dark .labhub-main,
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 2px 9px;
+  padding: 2px 10px;
   border-radius: 999px;
   background: var(--vp-c-green-soft);
+  border: 1px solid var(--vp-c-green-border);
   color: var(--vp-c-green-1);
   font-weight: 600;
 }
@@ -571,11 +667,17 @@ html.dark .labhub-main,
 }
 
 .labhub-meta-tz {
-  padding: 2px 9px;
+  padding: 2px 10px;
   border-radius: 999px;
-  background: var(--vp-c-brand-soft);
-  color: var(--vp-c-brand-1);
-  font-weight: 500;
+  background: var(--labhub-sky-soft);
+  border: 1px solid var(--labhub-sky-border);
+  color: var(--vp-c-brand-2);
+  font-weight: 600;
+}
+
+html.dark .labhub-meta-tz,
+[data-theme='dark'] .labhub-meta-tz {
+  color: #7dd3fc;
 }
 
 /* Embedded Wiki Container */
@@ -1092,20 +1194,24 @@ html.dark .labhub-main,
 .icps-metric-card {
   background: var(--icps-surface);
   border: 1px solid var(--vp-c-divider);
-  border-top: 2px solid var(--vp-c-brand-1);
   border-radius: 10px;
-  padding: 12px 14px;
+  padding: 13px 15px;
   display: flex;
   flex-direction: column;
   gap: 4px;
   min-width: 0;
   box-shadow: var(--icps-card-shadow);
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.icps-metric-card:hover {
+  border-color: var(--vp-c-border);
 }
 
 .icps-metric-card.is-highlight {
-  background: var(--icps-billing-bg);
+  background: linear-gradient(180deg, var(--icps-billing-bg) 0%, var(--icps-billing-bg-end) 100%);
   border-color: var(--icps-primary-border);
-  border-left: 3px solid var(--icps-billing-accent);
+  border-top: 3px solid var(--icps-billing-accent);
 }
 
 .icps-metric-top {
@@ -1330,7 +1436,7 @@ html.dark .labhub-main,
 
 .icps-overview-gpu-kpi .icps-metric-top .ant-tag {
   background: var(--icps-gpu-badge-bg);
-  border-color: var(--icps-gpu-badge-bg);
+  border-color: transparent;
   color: var(--icps-gpu-badge-text);
   font-weight: 700;
   letter-spacing: 0.03em;
@@ -1363,9 +1469,10 @@ html.dark .labhub-main,
 .icps-overview-server-card {
   background: var(--icps-surface);
   border: 1px solid var(--vp-c-divider);
-  border-radius: 10px;
+  border-radius: 12px;
   padding: 16px;
   min-width: 0;
+  overflow: hidden;
   box-shadow: var(--icps-card-shadow);
 }
 
@@ -1375,13 +1482,20 @@ html.dark .labhub-main,
 
 .icps-overview-server-head {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 8px 16px;
-  padding-bottom: 12px;
-  margin-bottom: 14px;
+  margin: -16px -16px 14px;
+  padding: 12px 16px;
+  background: #f8fafc;
   border-bottom: 1px solid var(--vp-c-divider);
+}
+
+html.dark .icps-overview-server-head,
+[data-theme='dark'] .icps-overview-server-head {
+  background: rgba(255, 255, 255, 0.025);
+  border-bottom-color: var(--vp-c-divider);
 }
 
 .icps-overview-server-identity {
@@ -1429,9 +1543,9 @@ html.dark .labhub-main,
 }
 
 .icps-overview-subbox {
-  background: var(--vp-c-bg-soft);
+  background: var(--icps-surface-subtle);
   border: 1px solid var(--vp-c-divider);
-  border-radius: 6px;
+  border-radius: 8px;
   padding: 11px 13px;
   min-width: 0;
 }
@@ -1641,11 +1755,11 @@ html.dark .labhub-main,
   margin-bottom: 5px;
 }
 
-/* Overview GPU Section — coordinated indigo-lavender highlight */
+/* Overview GPU Section — fresh emerald-teal green highlight */
 .icps-overview-gpu-section {
   background: var(--icps-gpu-group-bg);
   border: 1px solid var(--icps-gpu-border);
-  border-radius: 8px;
+  border-radius: 10px;
   padding: 12px 14px;
 }
 
@@ -1690,10 +1804,10 @@ html.dark .labhub-main,
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 2px 8px;
+  padding: 2px 9px;
   border-radius: 999px;
   background: var(--icps-gpu-badge-bg);
-  border: 1px solid var(--icps-gpu-badge-bg);
+  border: 1px solid transparent;
   color: var(--icps-gpu-badge-text);
   font-size: 11px;
   font-weight: 700;
@@ -1885,8 +1999,8 @@ html.dark .labhub-main,
 .icps-overview-gpu-detail-btn:hover,
 .icps-overview-gpu-detail-btn:focus-visible {
   color: var(--icps-gpu-badge-text) !important;
-  background: var(--icps-gpu-badge-bg) !important;
-  border-color: var(--icps-gpu-badge-bg) !important;
+  background: var(--icps-gpu-badge-solid) !important;
+  border-color: var(--icps-gpu-badge-solid) !important;
 }
 
 .icps-overview-gpu-detail-icon {
@@ -2023,9 +2137,9 @@ html.dark .labhub-main,
 /* Progress Track & Fills */
 .icps-progress-track {
   width: 100%;
-  height: 6px;
+  height: 7px;
   border-radius: 999px;
-  background: var(--vp-c-gray-soft);
+  background: var(--icps-progress-track-bg);
   overflow: hidden;
 }
 
@@ -2046,23 +2160,27 @@ html.dark .labhub-main,
 }
 
 .icps-progress-fill.is-normal {
-  background: var(--vp-c-brand-1);
+  background: linear-gradient(90deg, #1d4ed8 0%, #2563eb 52%, #0ea5e9 100%);
+}
+
+.icps-overview-gpu-card .icps-progress-fill.is-normal {
+  background: linear-gradient(90deg, #047857 0%, #10b981 100%);
 }
 
 .icps-progress-fill.is-warn {
-  background: var(--vp-c-yellow-2);
+  background: linear-gradient(90deg, #d97706 0%, #f59e0b 100%);
 }
 
 .icps-progress-fill.is-high {
-  background: var(--vp-c-red-2);
+  background: linear-gradient(90deg, #dc2626 0%, #ef4444 100%);
 }
 
 .icps-progress-fill.is-bandwidth {
-  background: #0ea5e9;
+  background: linear-gradient(90deg, #0f766e 0%, #14b8a6 100%);
 }
 
 .icps-progress-fill.is-memory {
-  background: var(--icps-memory-accent);
+  background: linear-gradient(90deg, #0369a1 0%, #0ea5e9 100%);
 }
 
 /* ==========================================================================
@@ -2268,20 +2386,16 @@ html.dark .labhub-main,
   .labhub-module-nav {
     order: 3;
     width: 100%;
-    height: 40px;
+    height: 42px;
     margin-right: 0;
     justify-content: flex-start;
-    border-top: 1px solid var(--vp-c-divider);
+    border-top: 1px solid var(--labhub-topbar-divider);
   }
 
   .labhub-module-link {
     font-size: 13px;
-    padding: 0 10px;
-  }
-
-  .labhub-module-link.is-active::after {
-    left: 10px;
-    right: 10px;
+    height: 30px;
+    padding: 0 12px;
   }
 
   .icps-content {
@@ -2303,6 +2417,11 @@ html.dark .labhub-main,
 
   .icps-overview-server-card {
     padding: 12px;
+  }
+
+  .icps-overview-server-head {
+    margin: -12px -12px 12px;
+    padding: 10px 12px;
   }
 
   .icps-overview-gpu-section {

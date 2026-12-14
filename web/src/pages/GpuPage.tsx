@@ -302,7 +302,7 @@ export function GpuPage({
           data: bucketAverages('occupancy_percent'),
           connectNulls: false,
           showSymbol: true,
-          itemStyle: { color: '#1d4ed8' },
+          itemStyle: { color: '#10b981' },
           lineStyle: { width: 2.2 },
         },
         {
@@ -311,7 +311,7 @@ export function GpuPage({
           data: bucketAverages('gpu_utilization_percent'),
           connectNulls: false,
           showSymbol: true,
-          itemStyle: { color: '#0d9488' },
+          itemStyle: { color: '#1677ff' },
           lineStyle: { width: 1.8 },
         },
         {
@@ -320,7 +320,7 @@ export function GpuPage({
           data: bucketAverages('memory_utilization_percent'),
           connectNulls: false,
           showSymbol: true,
-          itemStyle: { color: '#d97706' },
+          itemStyle: { color: '#f59e0b' },
           lineStyle: { width: 1.5, type: 'dashed' },
         },
         {
@@ -329,7 +329,7 @@ export function GpuPage({
           data: bucketAverages('memory_used_percent'),
           connectNulls: false,
           showSymbol: true,
-          itemStyle: { color: '#7c3aed' },
+          itemStyle: { color: '#0ea5e9' },
           lineStyle: { width: 1.8 },
         },
       ],

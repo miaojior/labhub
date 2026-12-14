@@ -73,22 +73,22 @@ export function GpuUserModelSection({
     const metrics = {
       combined: {
         name: t('gpu.series.combinedEq'),
-        color: '#7567d8',
+        color: '#10b981',
         value: (row: GPUUserRow) => row.combined_card_hours ?? null,
       },
       memory: {
         name: t('gpu.series.memEq'),
-        color: '#395ae3',
+        color: '#1677ff',
         value: (row: GPUUserRow) => row.memory_card_hours ?? null,
       },
       core: {
         name: t('gpu.series.coreEq'),
-        color: '#d946ef',
+        color: '#0ea5e9',
         value: (row: GPUUserRow) => row.core_card_hours ?? null,
       },
       bandwidth: {
         name: t('gpu.series.bwEq'),
-        color: '#7c3aed',
+        color: '#f59e0b',
         value: (row: GPUUserRow) => row.bandwidth_card_hours ?? null,
       },
     };

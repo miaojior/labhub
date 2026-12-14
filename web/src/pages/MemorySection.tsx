@@ -77,7 +77,7 @@ export function MemorySummaryCard({
           <div className="icps-compute-card-title-row">
             <span className="icps-resource-dot is-memory" aria-hidden="true" />
             <h2 id="memory-heading">{t('memory.heading')}</h2>
-            <Tag color="geekblue" style={{ marginInlineEnd: 0, fontSize: 11, lineHeight: '16px' }}>
+            <Tag color="cyan" style={{ marginInlineEnd: 0, fontSize: 11, lineHeight: '16px' }}>
               {t('memory.tag')}
             </Tag>
           </div>

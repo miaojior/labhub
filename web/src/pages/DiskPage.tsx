@@ -609,7 +609,7 @@ export function DiskPage({
         {
           name: t('disk.users.seriesLatestHome'),
           type: 'bar',
-          itemStyle: { color: '#1d4ed8' },
+          itemStyle: { color: '#1677ff' },
           data: sorted.map((r) => bigIntBytesToUnitNumber(r.used_bytes, power)),
         },
       ],
@@ -1022,7 +1022,7 @@ export function DiskPage({
                       allowClear
                       size="small"
                       style={{ width: 240 }}
-                      prefix={<SearchOutlined style={{ color: '#94a3b8' }} />}
+                      prefix={<SearchOutlined className="icps-search-icon" />}
                       placeholder={t('disk.users.searchPlaceholder')}
                       value={tableSearch}
                       onChange={(e) => setTableSearch(e.target.value)}

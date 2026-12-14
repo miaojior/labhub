@@ -22,7 +22,7 @@ const teekConfig = defineTeekConfig({
     enabled: true,
     position: 'top',
     themeColor: {
-      defaultColorName: 'tk-primary',
+      defaultColorName: 'ep-primary',
       defaultSpread: true,
     },
     spotlight: {

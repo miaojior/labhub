@@ -348,9 +348,9 @@ export function buildCpuHostTrendChart(
         type: 'line',
         connectNulls: false,
         showSymbol: true,
-        itemStyle: { color: '#1d4ed8' },
+        itemStyle: { color: '#1677ff' },
         lineStyle: { width: 2.2 },
-        areaStyle: { color: 'rgba(29, 78, 216, 0.08)' },
+        areaStyle: { color: 'rgba(22, 119, 255, 0.1)' },
         data: timeline.map((h) => {
           const list = grouped.get(h);
           return list
@@ -433,7 +433,7 @@ export function buildCpuUserRankChart(
         name: translate(locale, 'cpu.series.userCoreHours'),
         type: 'bar',
         stack: 'cpu',
-        itemStyle: { color: '#1d4ed8' },
+        itemStyle: { color: '#1677ff' },
         data: sorted.map((r) => nsToCoreHours(r.user_ns) ?? 0),
       },
       {
@@ -539,9 +539,9 @@ export function buildMemoryHostTrendChart(
         type: 'line',
         connectNulls: false,
         showSymbol: true,
-        itemStyle: { color: '#4f46e5' },
+        itemStyle: { color: '#0ea5e9' },
         lineStyle: { width: 2.2 },
-        areaStyle: { color: 'rgba(79, 70, 229, 0.08)' },
+        areaStyle: { color: 'rgba(14, 165, 233, 0.11)' },
         data: timeline.map((h) => {
           const entry = map.get(h);
           return entry && entry.hasUsed
@@ -654,9 +654,9 @@ export function buildMemoryUserTrendChart(
         type: 'line',
         connectNulls: false,
         showSymbol: true,
-        itemStyle: { color: '#0d9488' },
+        itemStyle: { color: '#10b981' },
         lineStyle: { width: 2 },
-        areaStyle: { color: 'rgba(13, 148, 136, 0.08)' },
+        areaStyle: { color: 'rgba(16, 185, 129, 0.1)' },
         data: timeline.map((h) => {
           const entry = map.get(h);
           return entry && entry.hasGibh ? Number(entry.gibh.toFixed(3)) : null;

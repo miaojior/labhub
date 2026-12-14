@@ -1,56 +1,70 @@
 /* ==========================================================================
-   ICPS LabHub Wiki — Teek Vibrant Palette & Embedded Layout Alignment
+   ICPS LabHub Wiki — Bright Azure & Sky Light-Blue Teek Alignment
    ========================================================================== */
 :root {
   --vp-sidebar-width: 256px;
 
-  /* Vibrant Teek Sapphire Palette (Light) */
-  --vp-c-brand-1: var(--tk-color-primary, #395ae3);
-  --vp-c-brand-2: #2546d8;
-  --vp-c-brand-3: #395ae3;
-  --vp-c-brand-soft: rgba(57, 90, 227, 0.14);
+  /* Vibrant Cobalt-Blue + Sky-Blue + Emerald Palette (Light) */
+  --vp-c-brand-1: #1d5ef0;
+  --vp-c-brand-2: #1e40af;
+  --vp-c-brand-3: #1d5ef0;
+  --vp-c-brand-soft: rgba(29, 94, 240, 0.12);
 
-  /* Tinted Teek surfaces (lively blue-white instead of flat gray) */
-  --vp-c-bg: #f8faff;
-  --vp-c-bg-alt: #f1f5fe;
+  /* Crisp clean white & ice-slate surfaces matching LabHub 60-30-10 shell */
+  --vp-c-bg: #ffffff;
+  --vp-c-bg-alt: #f8fafc;
   --vp-c-bg-elv: #ffffff;
-  --vp-c-bg-soft: #eef2fd;
-  --vp-c-divider: #dce3f4;
-  --vp-c-gutter: #dce3f4;
+  --vp-c-bg-soft: #f4f7fb;
+  --vp-c-divider: #dce5f0;
+  --vp-c-gutter: #dce5f0;
 
-  --vp-c-text-1: #1a2236;
-  --vp-c-text-2: #4b5772;
-  --vp-c-text-3: #76839e;
+  --vp-c-text-1: #0f172a;
+  --vp-c-text-2: #475569;
+  --vp-c-text-3: #64748b;
 
-  /* Vibrant Teek blue-to-cyan-to-violet hero gradient */
-  --rainbow-prev: #395ae3;
-  --rainbow-next: #0ea5e9;
-  --labhub-hero-gradient: linear-gradient(115deg, #2546d8 0%, #395ae3 35%, #0ea5e9 72%, #7c3aed 100%);
+  /* Rich saturated cobalt -> sky -> emerald hero gradient */
+  --rainbow-prev: #1d4ed8;
+  --rainbow-next: #059669;
+  --labhub-hero-gradient: linear-gradient(112deg, #1e40af 0%, #1d5ef0 34%, #0284c7 68%, #059669 100%);
 }
 
 :root.dark {
-  --vp-c-brand-1: var(--tk-color-primary, #6d94e6);
-  --vp-c-brand-2: #85a7ee;
-  --vp-c-brand-3: #395ae3;
-  --vp-c-brand-soft: rgba(109, 148, 230, 0.2);
+  --vp-c-brand-1: #60a5fa;
+  --vp-c-brand-2: #93c5fd;
+  --vp-c-brand-3: #2563eb;
+  --vp-c-brand-soft: rgba(59, 130, 246, 0.18);
 
-  --vp-c-bg: #141622;
-  --vp-c-bg-alt: #11131d;
-  --vp-c-bg-elv: #1c1f2e;
-  --vp-c-bg-soft: #1b1e2d;
-  --vp-c-divider: #2a2f44;
-  --vp-c-gutter: #23283b;
+  --vp-c-bg: #0b1220;
+  --vp-c-bg-alt: #0f172a;
+  --vp-c-bg-elv: #131e32;
+  --vp-c-bg-soft: #17243b;
+  --vp-c-divider: #203048;
+  --vp-c-gutter: #19263a;
 
-  --vp-c-text-1: #e8ecf8;
-  --vp-c-text-2: #9ba6c2;
-  --vp-c-text-3: #6c7794;
+  --vp-c-text-1: #f1f5f9;
+  --vp-c-text-2: #94a3b8;
+  --vp-c-text-3: #64748b;
 
-  --rainbow-prev: #6d94e6;
-  --rainbow-next: #2dd4bf;
-  --labhub-hero-gradient: linear-gradient(115deg, #88a8ff 0%, #38bdf8 55%, #c084fc 100%);
+  --rainbow-prev: #60a5fa;
+  --rainbow-next: #34d399;
+  --labhub-hero-gradient: linear-gradient(112deg, #60a5fa 0%, #38bdf8 52%, #34d399 100%);
 }
 
-/* Fix Teek 1.6.3 theme-color.scss duplicate selector so tk-primary & ep-primary each show their true color */
+/* Fix Teek 1.6.3 theme-color.scss duplicate selector so ep-primary & tk-primary each show their true color */
+html[theme-color='ep-primary'] {
+  --vp-c-brand-1: #1d5ef0;
+  --vp-c-brand-2: #2563eb;
+  --vp-c-brand-3: #1d5ef0;
+  --vp-c-brand-soft: rgba(29, 94, 240, 0.12);
+}
+
+html.dark[theme-color='ep-primary'] {
+  --vp-c-brand-1: #60a5fa;
+  --vp-c-brand-2: #93c5fd;
+  --vp-c-brand-3: #2563eb;
+  --vp-c-brand-soft: rgba(59, 130, 246, 0.18);
+}
+
 html[theme-color='tk-primary'] {
   --vp-c-brand-1: var(--tk-color-primary, #395ae3);
   --vp-c-brand-2: var(--tk-color-primary-light-3, #748ceb);
@@ -65,13 +79,6 @@ html.dark[theme-color='tk-primary'] {
   --vp-c-brand-soft: rgba(109, 148, 230, 0.2);
 }
 
-html[theme-color='ep-primary'] {
-  --vp-c-brand-1: var(--tk-el-color-primary, #409eff);
-  --vp-c-brand-2: var(--tk-el-color-primary-light-3, #79bbff);
-  --vp-c-brand-3: var(--tk-el-color-primary, #409eff);
-  --vp-c-brand-soft: rgba(64, 158, 255, 0.16);
-}
-
 /* ==========================================================================
    Vibrant Wiki Landing Page (Hero + Color-Coded Feature Cards)
    ========================================================================== */
@@ -79,17 +86,17 @@ html[theme-color='ep-primary'] {
   position: relative;
   min-height: 100%;
   background:
-    radial-gradient(640px 320px at 14% 0%, rgba(57, 90, 227, 0.15) 0%, transparent 70%),
-    radial-gradient(520px 300px at 86% 6%, rgba(14, 165, 233, 0.14) 0%, transparent 70%),
-    radial-gradient(480px 280px at 52% 28%, rgba(124, 58, 237, 0.08) 0%, transparent 72%),
+    radial-gradient(660px 320px at 14% 0%, rgba(29, 78, 216, 0.14) 0%, transparent 70%),
+    radial-gradient(540px 300px at 86% 4%, rgba(5, 150, 105, 0.15) 0%, transparent 70%),
+    radial-gradient(480px 260px at 52% 24%, rgba(2, 132, 199, 0.11) 0%, transparent 72%),
     var(--vp-c-bg);
 }
 
 :root.dark .VPHome {
   background:
-    radial-gradient(640px 320px at 14% 0%, rgba(57, 90, 227, 0.24) 0%, transparent 70%),
-    radial-gradient(520px 300px at 86% 6%, rgba(14, 165, 233, 0.18) 0%, transparent 70%),
-    radial-gradient(480px 280px at 52% 28%, rgba(139, 92, 246, 0.14) 0%, transparent 72%),
+    radial-gradient(660px 320px at 14% 0%, rgba(37, 99, 235, 0.22) 0%, transparent 70%),
+    radial-gradient(540px 300px at 86% 4%, rgba(16, 185, 129, 0.18) 0%, transparent 70%),
+    radial-gradient(480px 260px at 52% 24%, rgba(56, 189, 248, 0.12) 0%, transparent 72%),
     var(--vp-c-bg);
 }
 
@@ -108,29 +115,29 @@ html[theme-color='ep-primary'] {
 
 /* Vibrant Hero Action Buttons */
 .VPHero .VPButton.brand {
-  background: linear-gradient(135deg, var(--vp-c-brand-1) 0%, #0ea5e9 100%);
+  background: linear-gradient(135deg, #1d4ed8 0%, #0284c7 56%, #059669 100%);
   border-color: transparent;
   color: #ffffff;
-  box-shadow: 0 6px 18px rgba(57, 90, 227, 0.28);
+  box-shadow: 0 6px 18px rgba(29, 78, 216, 0.28);
   transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
 }
 
 .VPHero .VPButton.brand:hover {
   transform: translateY(-1px);
-  box-shadow: 0 8px 22px rgba(57, 90, 227, 0.36);
-  filter: brightness(1.05);
+  box-shadow: 0 8px 22px rgba(5, 150, 105, 0.34);
+  filter: brightness(1.06);
 }
 
 .VPHero .VPButton.alt {
   background: #ffffff;
-  border-color: rgba(57, 90, 227, 0.34);
+  border-color: rgba(22, 119, 255, 0.32);
   color: var(--vp-c-brand-1);
-  box-shadow: 0 2px 10px rgba(57, 90, 227, 0.1);
+  box-shadow: 0 2px 10px rgba(22, 119, 255, 0.1);
   transition: transform 0.2s ease, border-color 0.2s ease, background-color 0.2s ease;
 }
 
 :root.dark .VPHero .VPButton.alt {
-  background: #1c1f2e;
+  background: #111d33;
 }
 
 .VPHero .VPButton.alt:hover {
@@ -140,70 +147,70 @@ html[theme-color='ep-primary'] {
   color: var(--vp-c-brand-1);
 }
 
-/* Color-coded elevated Feature Cards matching LabHub monitoring semantics */
+/* Color-coded elevated Feature Cards matching LabHub blue + sky palette */
 .VPFeatures .item .VPFeature {
   background: #ffffff;
   border: 1px solid var(--vp-c-divider);
   border-top: 3px solid var(--vp-c-brand-1);
   border-radius: 12px;
-  box-shadow: 0 4px 16px rgba(30, 58, 138, 0.06);
+  box-shadow: 0 4px 16px rgba(22, 119, 255, 0.06);
   transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
 }
 
 :root.dark .VPFeatures .item .VPFeature {
-  background: #1c1f2e;
+  background: #111d33;
 }
 
 .VPFeatures .item:nth-child(3n + 1) .VPFeature {
-  border-top-color: #395ae3;
+  border-top-color: #1677ff;
 }
 
 .VPFeatures .item:nth-child(3n + 2) .VPFeature {
-  border-top-color: #0d9488;
+  border-top-color: #0ea5e9;
 }
 
 .VPFeatures .item:nth-child(3n + 3) .VPFeature {
-  border-top-color: #7c3aed;
+  border-top-color: #10b981;
 }
 
 .VPFeatures .item .VPFeature:hover {
   transform: translateY(-3px);
-  box-shadow: 0 10px 26px rgba(57, 90, 227, 0.14);
-  border-color: rgba(57, 90, 227, 0.36);
+  box-shadow: 0 10px 26px rgba(22, 119, 255, 0.14);
+  border-color: rgba(22, 119, 255, 0.36);
 }
 
 .VPFeatures .item:nth-child(3n + 2) .VPFeature:hover {
-  box-shadow: 0 10px 26px rgba(13, 148, 136, 0.15);
-  border-color: rgba(13, 148, 136, 0.45);
+  box-shadow: 0 10px 26px rgba(14, 165, 233, 0.16);
+  border-color: rgba(14, 165, 233, 0.44);
 }
 
 .VPFeatures .item:nth-child(3n + 3) .VPFeature:hover {
-  box-shadow: 0 10px 26px rgba(124, 58, 237, 0.15);
-  border-color: rgba(124, 58, 237, 0.42);
+  box-shadow: 0 10px 26px rgba(16, 185, 129, 0.16);
+  border-color: rgba(16, 185, 129, 0.44);
 }
 
 .VPFeatures .item:nth-child(3n + 2) .VPFeature .link-text {
-  color: #0d9488;
+  color: #0284c7;
 }
 
 .VPFeatures .item:nth-child(3n + 3) .VPFeature .link-text {
-  color: #7c3aed;
+  color: #059669;
 }
 
 :root.dark .VPFeatures .item:nth-child(3n + 2) .VPFeature {
-  border-top-color: #2dd4bf;
+  border-top-color: #38bdf8;
 }
 
 :root.dark .VPFeatures .item:nth-child(3n + 2) .VPFeature .link-text {
-  color: #2dd4bf;
+  color: #38bdf8;
 }
 
 :root.dark .VPFeatures .item:nth-child(3n + 3) .VPFeature {
-  border-top-color: #a78bfa;
+  border-top-color: #34d399;
 }
 
 :root.dark .VPFeatures .item:nth-child(3n + 3) .VPFeature .link-text {
-  color: #c4b5fd;
+  color: #34d399;
 }
 
 /* ==========================================================================
@@ -222,12 +229,17 @@ html[theme-color='ep-primary'] {
 
 .VPSidebarItem.level-1.is-active > .item > .link,
 .VPSidebarItem.level-2.is-active > .item > .link {
-  background: var(--vp-c-brand-soft);
-  border-radius: 6px;
+  background: linear-gradient(90deg, #eff6ff 0%, #f0fdf8 100%);
+  border-radius: 8px;
   padding-left: 10px;
   padding-right: 8px;
   margin-left: -10px;
   font-weight: 600;
+}
+
+:root.dark .VPSidebarItem.level-1.is-active > .item > .link,
+:root.dark .VPSidebarItem.level-2.is-active > .item > .link {
+  background: linear-gradient(90deg, rgba(37, 99, 235, 0.2) 0%, rgba(16, 185, 129, 0.12) 100%);
 }
 
 .VPSidebarItem.level-1.is-active > .item > .indicator {

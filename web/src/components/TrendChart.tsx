@@ -15,36 +15,49 @@ export interface TrendChartProps {
 }
 
 const LIGHT_SERIES_COLOR_MAP: Record<string, string> = {
-  '#1d4ed8': '#395ae3',
-  '#3451b2': '#395ae3',
-  '#4f46e5': '#6366f1',
-  '#0d9488': '#0d9488',
-  '#16a34a': '#0b9e40',
-  '#d97706': '#e68a00',
-  '#b45309': '#d97706',
+  '#1d4ed8': '#1d5ef0',
+  '#3451b2': '#1d5ef0',
+  '#395ae3': '#1d5ef0',
+  '#1677ff': '#1d5ef0',
+  '#4f46e5': '#0284c7',
+  '#6366f1': '#0284c7',
+  '#0ea5e9': '#0284c7',
+  '#7c3aed': '#0d9488',
+  '#0d9488': '#059669',
+  '#10b981': '#059669',
+  '#16a34a': '#059669',
+  '#d97706': '#d97706',
+  '#b45309': '#b45309',
 };
 
 const DARK_SERIES_COLOR_MAP: Record<string, string> = {
-  '#1d4ed8': '#6d94e6',
-  '#3451b2': '#6d94e6',
-  '#395ae3': '#6d94e6',
-  '#4f46e5': '#a5b4fc',
-  '#0d9488': '#2dd4bf',
-  '#16a34a': '#4cd890',
-  '#6366f1': '#a8b1ff',
-  '#7c3aed': '#c8abfa',
+  '#1d4ed8': '#60a5fa',
+  '#1d5ef0': '#60a5fa',
+  '#3451b2': '#60a5fa',
+  '#395ae3': '#60a5fa',
+  '#1677ff': '#60a5fa',
+  '#0284c7': '#38bdf8',
+  '#0ea5e9': '#38bdf8',
+  '#059669': '#34d399',
+  '#10b981': '#34d399',
+  '#06b6d4': '#2dd4bf',
+  '#4f46e5': '#38bdf8',
+  '#0d9488': '#34d399',
+  '#16a34a': '#34d399',
+  '#6366f1': '#60a5fa',
+  '#7c3aed': '#2dd4bf',
   '#d97706': '#fbbf24',
   '#b45309': '#fbbf24',
   '#f59e0b': '#fcd34d',
-  '#64748b': '#9ca3b8',
+  '#64748b': '#94a3b8',
 };
 
 function applyThemeToAxis(axis: unknown, isDark: boolean): unknown {
   if (!axis) return axis;
-  const labelColor = isDark ? '#9ca3b8' : '#525c70';
-  const nameColor = isDark ? '#9ca3b8' : '#525c70';
-  const lineColor = isDark ? '#2d3140' : '#dde3f0';
-  const splitColor = isDark ? '#252936' : '#edf0f7';
+  const labelColor = isDark ? '#9ab3d6' : '#43587a';
+  const nameColor = isDark ? '#9ab3d6' : '#43587a';
+  const lineColor = isDark ? '#243a5e' : '#d5e6fc';
+  const splitColor = isDark ? '#1a2d4a' : '#ebf3fe';
 
   const patchOne = (item: Record<string, unknown>) => ({
     ...item,
@@ -80,10 +93,10 @@ function applyThemeToAxis(axis: unknown, isDark: boolean): unknown {
 }
 
 function applyChartTheme(option: echarts.EChartsOption, isDark: boolean): echarts.EChartsOption {
-  const textColor = isDark ? '#e6e8f0' : '#1e2433';
-  const mutedColor = isDark ? '#9ca3b8' : '#525c70';
-  const tooltipBg = isDark ? '#232632' : '#ffffff';
-  const tooltipBorder = isDark ? '#353a4d' : '#dbe2f0';
+  const textColor = isDark ? '#e8f1ff' : '#0f1f3d';
+  const mutedColor = isDark ? '#9ab3d6' : '#43587a';
+  const tooltipBg = isDark ? '#162540' : '#ffffff';
+  const tooltipBorder = isDark ? '#2a4570' : '#cfe3fc';
   const seriesColorMap = isDark ? DARK_SERIES_COLOR_MAP : LIGHT_SERIES_COLOR_MAP;
 
   const nextTooltip =
