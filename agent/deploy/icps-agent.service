@@ -1,0 +1,19 @@
+[Unit]
+Description=ICPS Server Monitoring Agent
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/icps-agent -config /etc/icps/agent.yaml
+EnvironmentFile=-/etc/icps/agent.env
+User=root
+UMask=0077
+StateDirectory=icps-agent
+WorkingDirectory=/var/lib/icps-agent
+Restart=on-failure
+RestartSec=5s
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

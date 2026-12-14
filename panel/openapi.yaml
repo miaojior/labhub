@@ -1,0 +1,1018 @@
+openapi: 3.1.0
+info:
+  title: ICPS Server Monitoring Query API
+  version: 1.0.0
+  description: |
+    Read-only HTTP API for the ICPS Panel. Query access is password-free and intended
+    for a trusted LAN. Historical ranges are half-open [start, end). Coverage describes
+    which data source can serve each range according to retention; missing observations
+    are possible. An empty array has no returned observations. Integer byte counters
+    and database IDs are represented as decimal strings.
+paths:
+  /healthz:
+    get:
+      operationId: health
+      summary: Check the running HTTP service
+      responses:
+        '200':
+          description: HTTP server running
+          content:
+            application/json:
+              schema: {type: object, properties: {status: {const: ok}}}
+  /openapi.yaml:
+    get:
+      operationId: contract
+      summary: Read this OpenAPI contract
+      responses:
+        '200':
+          description: OpenAPI contract
+          content:
+            application/yaml:
+              schema: {type: string}
+  /api/v1/servers:
+    get:
+      operationId: listServers
+      summary: List registered agents and online state
+      parameters:
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/offset'
+      responses:
+        '200':
+          description: Page of Servers rows
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [rows]
+                properties:
+                  rows:
+                    type: array
+                    items: {$ref: '#/components/schemas/Servers'}
+                  coverage:
+                    type: array
+                    items: {$ref: '#/components/schemas/Coverage'}
+                  next_offset: {type: integer, minimum: 0}
+        '400': {$ref: '#/components/responses/Error'}
+        '500': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/notifications:
+    get:
+      operationId: listNotifications
+      summary: List Panel notifications
+      description: |
+        Up to one row per source, optional server, component, and code, ordered
+        by last occurrence descending. Rows expire 30 days after their last
+        occurrence. A row records a past observation. Filtering by server
+        excludes global notifications.
+      parameters:
+        - $ref: '#/components/parameters/server_id'
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/offset'
+      responses:
+        '200':
+          description: Page of notifications
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [rows]
+                properties:
+                  rows:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, source, server_id, display_name, component, code, severity, first_at, last_at]
+                      properties:
+                        id: {type: string, pattern: '^[0-9]+$'}
+                        source: {type: string, examples: [agent, panel]}
+                        server_id: {type: [string, 'null'], pattern: '^[0-9]+$'}
+                        display_name: {type: [string, 'null']}
+                        component: {type: string}
+                        code: {type: string}
+                        severity: {type: string, enum: [warning, error]}
+                        first_at: {type: string, format: date-time}
+                        last_at: {type: string, format: date-time}
+                  next_offset: {type: integer, minimum: 0}
+        '400': {$ref: '#/components/responses/Error'}
+        '500': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/overview:
+    get:
+      operationId: getOverview
+      summary: Read the latest one-minute resource snapshot for all servers
+      description: |
+        Returns server state, CPU, memory, per-filesystem capacity, and per-GPU
+        metrics in one response. CPU and GPU values describe the latest completed
+        one-minute window with data for each CPU or GPU. Timestamps identify older
+        snapshots. Memory and filesystem values are point samples. Missing
+        observations are null or empty arrays and must not be interpreted as zero.
+        GPU memory usage is the latest valid sample in the window. GPU utilization
+        percentages are weighted by observed sample duration.
+        GPU occupants are grouped by UID from the latest frame in the immediately
+        preceding completed minute for online servers.
+      responses:
+        '200':
+          description: Latest resource snapshot for all registered servers
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [rows]
+                properties:
+                  rows:
+                    type: array
+                    items: {$ref: '#/components/schemas/OverviewServer'}
+        '500': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/users:
+    get:
+      operationId: listUsers
+      summary: List UID candidates with network activity in the requested period, independent of address scope
+      parameters:
+        - $ref: '#/components/parameters/preset'
+        - $ref: '#/components/parameters/start'
+        - $ref: '#/components/parameters/end'
+        - $ref: '#/components/parameters/server_id'
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/offset'
+      responses:
+        '200':
+          description: Page of Users rows
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [rows]
+                properties:
+                  rows:
+                    type: array
+                    items: {$ref: '#/components/schemas/Users'}
+                  coverage:
+                    type: array
+                    items: {$ref: '#/components/schemas/Coverage'}
+                  next_offset: {type: integer, minimum: 0}
+        '400': {$ref: '#/components/responses/Error'}
+        '500': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/network:
+    get:
+      operationId: listNetwork
+      summary: Summarize network bytes by user
+      description: >-
+        Trend buckets follow network records from the selected servers and time range.
+        The byte totals apply the user and address scope filters. Observed buckets with
+        no matching traffic return zero bytes. Buckets with no network records are omitted.
+        An empty explicit user selection returns no rows.
+      parameters:
+        - $ref: '#/components/parameters/preset'
+        - $ref: '#/components/parameters/start'
+        - $ref: '#/components/parameters/end'
+        - $ref: '#/components/parameters/server_id'
+        - $ref: '#/components/parameters/user_mode'
+        - $ref: '#/components/parameters/uid'
+        - $ref: '#/components/parameters/username'
+        - $ref: '#/components/parameters/scope'
+        - $ref: '#/components/parameters/group_by'
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/offset'
+      responses:
+        '200':
+          description: Page of Network rows
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [rows]
+                properties:
+                  rows:
+                    type: array
+                    items: {$ref: '#/components/schemas/Network'}
+                  coverage:
+                    type: array
+                    items: {$ref: '#/components/schemas/Coverage'}
+                  next_offset: {type: integer, minimum: 0}
+        '400': {$ref: '#/components/responses/Error'}
+        '500': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/network/connections:
+    get:
+      operationId: listConnections
+      summary: Read retained socket details, optionally matching a remote IP
+      parameters:
+        - $ref: '#/components/parameters/preset'
+        - $ref: '#/components/parameters/start'
+        - $ref: '#/components/parameters/end'
+        - $ref: '#/components/parameters/server_id'
+        - $ref: '#/components/parameters/user_mode'
+        - $ref: '#/components/parameters/uid'
+        - $ref: '#/components/parameters/username'
+        - $ref: '#/components/parameters/scope'
+        - $ref: '#/components/parameters/ip'
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/offset'
+      responses:
+        '200':
+          description: Page of Connections rows
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [rows]
+                properties:
+                  rows:
+                    type: array
+                    items: {$ref: '#/components/schemas/Connections'}
+                  coverage:
+                    type: array
+                    items: {$ref: '#/components/schemas/Coverage'}
+                  next_offset: {type: integer, minimum: 0}
+        '400': {$ref: '#/components/responses/Error'}
+        '500': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/gpu/users:
+    get:
+      operationId: listGPUUsers
+      summary: Summarize user GPU allocation, independent of which users are selected
+      description: Results are grouped by server and UID, including when multiple servers are selected. Use gpu_model to select a model and gpu_id to select a single device. With gpu_model and group_by=total, rows are ranked by combined GPU-hours, then VRAM GPU-hours.
+      parameters:
+        - $ref: '#/components/parameters/preset'
+        - $ref: '#/components/parameters/start'
+        - $ref: '#/components/parameters/end'
+        - $ref: '#/components/parameters/server_id'
+        - $ref: '#/components/parameters/user_mode'
+        - $ref: '#/components/parameters/uid'
+        - $ref: '#/components/parameters/username'
+        - $ref: '#/components/parameters/gpu_id'
+        - $ref: '#/components/parameters/gpu_model'
+        - $ref: '#/components/parameters/group_by'
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/offset'
+      responses:
+        '200':
+          description: Page of GPUUsers rows
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [rows]
+                properties:
+                  rows:
+                    type: array
+                    items: {$ref: '#/components/schemas/GPUUsers'}
+                  coverage:
+                    type: array
+                    items: {$ref: '#/components/schemas/Coverage'}
+                  next_offset: {type: integer, minimum: 0}
+        '400': {$ref: '#/components/responses/Error'}
+        '500': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/gpu/devices:
+    get:
+      operationId: listGPUDevices
+      summary: Read per-device utilization, memory, occupancy and idleness
+      parameters:
+        - $ref: '#/components/parameters/preset'
+        - $ref: '#/components/parameters/start'
+        - $ref: '#/components/parameters/end'
+        - $ref: '#/components/parameters/server_id'
+        - $ref: '#/components/parameters/gpu_id'
+        - $ref: '#/components/parameters/group_by'
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/offset'
+      responses:
+        '200':
+          description: Page of GPUDevices rows
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [rows]
+                properties:
+                  rows:
+                    type: array
+                    items: {$ref: '#/components/schemas/GPUDevices'}
+                  coverage:
+                    type: array
+                    items: {$ref: '#/components/schemas/Coverage'}
+                  next_offset: {type: integer, minimum: 0}
+        '400': {$ref: '#/components/responses/Error'}
+        '500': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/gpu/hosts:
+    get:
+      operationId: listGPUHosts
+      summary: Read per-server aggregate GPU utilization, memory, occupancy and idleness
+      parameters:
+        - $ref: '#/components/parameters/preset'
+        - $ref: '#/components/parameters/start'
+        - $ref: '#/components/parameters/end'
+        - $ref: '#/components/parameters/server_id'
+        - $ref: '#/components/parameters/gpu_id'
+        - $ref: '#/components/parameters/group_by'
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/offset'
+      responses:
+        '200':
+          description: Page of GPUHosts rows
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [rows]
+                properties:
+                  rows:
+                    type: array
+                    items: {$ref: '#/components/schemas/GPUHosts'}
+                  coverage:
+                    type: array
+                    items: {$ref: '#/components/schemas/Coverage'}
+                  next_offset: {type: integer, minimum: 0}
+        '400': {$ref: '#/components/responses/Error'}
+        '500': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/gpu/processes:
+    get:
+      operationId: listGPUProcesses
+      summary: Read retained process GPU samples
+      parameters:
+        - $ref: '#/components/parameters/preset'
+        - $ref: '#/components/parameters/start'
+        - $ref: '#/components/parameters/end'
+        - $ref: '#/components/parameters/server_id'
+        - $ref: '#/components/parameters/user_mode'
+        - $ref: '#/components/parameters/uid'
+        - $ref: '#/components/parameters/username'
+        - $ref: '#/components/parameters/gpu_id'
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/offset'
+      responses:
+        '200':
+          description: Page of GPUProcesses rows
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [rows]
+                properties:
+                  rows:
+                    type: array
+                    items: {$ref: '#/components/schemas/GPUProcesses'}
+                  coverage:
+                    type: array
+                    items: {$ref: '#/components/schemas/Coverage'}
+                  next_offset: {type: integer, minimum: 0}
+        '400': {$ref: '#/components/responses/Error'}
+        '500': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/cpu/users:
+    get:
+      operationId: listCPUUsers
+      summary: Summarize CPU core hours by user
+      parameters:
+        - $ref: '#/components/parameters/preset'
+        - $ref: '#/components/parameters/start'
+        - $ref: '#/components/parameters/end'
+        - $ref: '#/components/parameters/server_id'
+        - $ref: '#/components/parameters/user_mode'
+        - $ref: '#/components/parameters/uid'
+        - $ref: '#/components/parameters/username'
+        - $ref: '#/components/parameters/group_by'
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/offset'
+      responses:
+        '200':
+          description: Page of CPUUsers rows
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [rows]
+                properties:
+                  rows:
+                    type: array
+                    items: {$ref: '#/components/schemas/CPUUsers'}
+                  coverage:
+                    type: array
+                    items: {$ref: '#/components/schemas/Coverage'}
+                  next_offset: {type: integer, minimum: 0}
+        '400': {$ref: '#/components/responses/Error'}
+        '500': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/cpu/hosts:
+    get:
+      operationId: listCPUHosts
+      summary: Summarize host CPU activity
+      parameters:
+        - $ref: '#/components/parameters/preset'
+        - $ref: '#/components/parameters/start'
+        - $ref: '#/components/parameters/end'
+        - $ref: '#/components/parameters/server_id'
+        - $ref: '#/components/parameters/group_by'
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/offset'
+      responses:
+        '200':
+          description: Page of CPUHosts rows
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [rows]
+                properties:
+                  rows:
+                    type: array
+                    items: {$ref: '#/components/schemas/CPUHosts'}
+                  coverage:
+                    type: array
+                    items: {$ref: '#/components/schemas/Coverage'}
+                  next_offset: {type: integer, minimum: 0}
+        '400': {$ref: '#/components/responses/Error'}
+        '500': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/cpu/processes:
+    get:
+      operationId: listCPUProcesses
+      summary: Read process CPU windows and available memory sample fields
+      parameters:
+        - $ref: '#/components/parameters/preset'
+        - $ref: '#/components/parameters/start'
+        - $ref: '#/components/parameters/end'
+        - $ref: '#/components/parameters/server_id'
+        - $ref: '#/components/parameters/user_mode'
+        - $ref: '#/components/parameters/uid'
+        - $ref: '#/components/parameters/username'
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/offset'
+      responses:
+        '200':
+          description: Page of CPUProcesses rows
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [rows]
+                properties:
+                  rows:
+                    type: array
+                    items: {$ref: '#/components/schemas/CPUProcesses'}
+                  coverage:
+                    type: array
+                    items: {$ref: '#/components/schemas/Coverage'}
+                  next_offset: {type: integer, minimum: 0}
+        '400': {$ref: '#/components/responses/Error'}
+        '500': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/memory/users:
+    get:
+      operationId: listMemoryUsers
+      summary: Read sample-derived PSS user totals or hourly history
+      parameters:
+        - $ref: '#/components/parameters/preset'
+        - $ref: '#/components/parameters/start'
+        - $ref: '#/components/parameters/end'
+        - $ref: '#/components/parameters/server_id'
+        - $ref: '#/components/parameters/user_mode'
+        - $ref: '#/components/parameters/uid'
+        - $ref: '#/components/parameters/username'
+        - $ref: '#/components/parameters/group_by'
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/offset'
+      responses:
+        '200':
+          description: Page of MemoryUsers rows
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [rows]
+                properties:
+                  rows:
+                    type: array
+                    items: {$ref: '#/components/schemas/MemoryUsers'}
+                  coverage:
+                    type: array
+                    items: {$ref: '#/components/schemas/Coverage'}
+                  next_offset: {type: integer, minimum: 0}
+        '400': {$ref: '#/components/responses/Error'}
+        '500': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/memory/hosts:
+    get:
+      operationId: listMemoryHosts
+      summary: Read host memory and swap totals or hourly history
+      parameters:
+        - $ref: '#/components/parameters/preset'
+        - $ref: '#/components/parameters/start'
+        - $ref: '#/components/parameters/end'
+        - $ref: '#/components/parameters/server_id'
+        - $ref: '#/components/parameters/group_by'
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/offset'
+      responses:
+        '200':
+          description: Page of MemoryHosts rows
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [rows]
+                properties:
+                  rows:
+                    type: array
+                    items: {$ref: '#/components/schemas/MemoryHosts'}
+                  coverage:
+                    type: array
+                    items: {$ref: '#/components/schemas/Coverage'}
+                  next_offset: {type: integer, minimum: 0}
+        '400': {$ref: '#/components/responses/Error'}
+        '500': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/disk/current:
+    get:
+      operationId: listDiskCurrent
+      summary: Read the latest retained home capacity sample for each server and UID
+      parameters:
+        - $ref: '#/components/parameters/server_id'
+        - $ref: '#/components/parameters/user_mode'
+        - $ref: '#/components/parameters/uid'
+        - $ref: '#/components/parameters/username'
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/offset'
+      responses:
+        '200':
+          description: Page of DiskCurrent rows
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [rows]
+                properties:
+                  rows:
+                    type: array
+                    items: {$ref: '#/components/schemas/DiskCurrent'}
+                  coverage:
+                    type: array
+                    items: {$ref: '#/components/schemas/Coverage'}
+                  next_offset: {type: integer, minimum: 0}
+        '400': {$ref: '#/components/responses/Error'}
+        '500': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/disk/history:
+    get:
+      operationId: listDiskHistory
+      summary: Read weighted home capacity statistics and hourly history
+      parameters:
+        - $ref: '#/components/parameters/preset'
+        - $ref: '#/components/parameters/start'
+        - $ref: '#/components/parameters/end'
+        - $ref: '#/components/parameters/server_id'
+        - $ref: '#/components/parameters/user_mode'
+        - $ref: '#/components/parameters/uid'
+        - $ref: '#/components/parameters/username'
+        - $ref: '#/components/parameters/group_by'
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/offset'
+      responses:
+        '200':
+          description: Page of DiskHistory rows
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [rows]
+                properties:
+                  rows:
+                    type: array
+                    items: {$ref: '#/components/schemas/DiskHistory'}
+                  coverage:
+                    type: array
+                    items: {$ref: '#/components/schemas/Coverage'}
+                  next_offset: {type: integer, minimum: 0}
+        '400': {$ref: '#/components/responses/Error'}
+        '500': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+components:
+  parameters:
+    preset:
+      name: preset
+      in: query
+      description: "today, 7d, 30d and 90d include today and end at next midnight (exclusive) in the Panel timezone. all starts at the Unix epoch. 24h is a legacy rolling window."
+      schema: {"type":"string","enum":["today","7d","30d","90d","all","24h"],"default":"7d"}
+    start:
+      name: start
+      in: query
+      description: "Inclusive. Supply both start and end without preset."
+      schema: {"type":"string","format":"date-time"}
+    end:
+      name: end
+      in: query
+      description: "Exclusive. Supply both start and end without preset."
+      schema: {"type":"string","format":"date-time"}
+    server_id:
+      name: server_id
+      in: query
+      description: "Repeated server ID. Omit for every server."
+      schema: {"type":"array","maxItems":100,"items":{"type":"string","pattern":"^[0-9]+$"}}
+    user_mode:
+      name: user_mode
+      in: query
+      description: "Default selects UID 0 and >=1000. Selected with no UID returns no rows."
+      schema: {"type":"string","enum":["default","all","selected"],"default":"default"}
+    uid:
+      name: uid
+      in: query
+      description: "Repeated UID. Automatically selects user_mode=selected when no mode was specified."
+      schema: {"type":"array","maxItems":1000,"items":{"type":"integer","minimum":0,"maximum":4294967295}}
+    username:
+      name: username
+      in: query
+      description: "Exact historical username. Use independently of user_mode and uid."
+      schema: {"type":"string"}
+    scope:
+      name: scope
+      in: query
+      description: "Classification is based on the remote address. All includes unknown scope."
+      schema: {"type":"string","enum":["public","reserved","all"],"default":"public"}
+    group_by:
+      name: group_by
+      in: query
+      description: "Hour groups by natural hour and preserves the summary dimensions. Trend returns one row per observed bucket across the selected dimensions. Its granularity depends on the date range, or the selected observations for preset=all. Bucket bounds are natural and the values cover their intersection with the query range."
+      schema: {"type":"string","enum":["total","hour","trend"],"default":"total"}
+    ip:
+      name: ip
+      in: query
+      description: "Exact remote IP, accepting IPv4-mapped IPv6."
+      schema: {"type":"string"}
+    gpu_id:
+      name: gpu_id
+      in: query
+      description: "Filter a specific physical GPU."
+      schema: {"type":"string","pattern":"^[0-9]+$"}
+    gpu_model:
+      name: gpu_model
+      in: query
+      description: Exact device name returned by /api/v1/gpu/devices. An empty value selects devices with an unknown name.
+      schema: {type: string}
+    limit:
+      name: limit
+      in: query
+      description: "Maximum rows per page."
+      schema: {"type":"integer","minimum":1,"maximum":1000,"default":200}
+    offset:
+      name: offset
+      in: query
+      description: "Use the previous response next_offset."
+      schema: {"type":"integer","minimum":0,"maximum":2147482647,"default":0}
+  responses:
+    Error:
+      description: Invalid query, database error or query timeout
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [error]
+            properties:
+              error: {type: string}
+  schemas:
+    Coverage:
+      type: object
+      required: [start, end, source]
+      properties:
+        start: {type: string, format: date-time}
+        end: {type: string, format: date-time}
+        source: {type: string, enum: [detail, hourly, unavailable]}
+    Servers:
+      type: object
+      properties:
+        id: {"type":"string","pattern":"^[0-9]+$"}
+        uuid: {"type":"string","format":"uuid"}
+        display_name: {"type":"string"}
+        last_seen: {"type":"string","format":"date-time"}
+        online: {"type":"boolean"}
+    OverviewServer:
+      type: object
+      required: [server_id, display_name, online, last_seen, cpu, memory, filesystems_sampled_at, filesystems, gpus]
+      properties:
+        server_id: {"type":"string","pattern":"^[0-9]+$"}
+        display_name: {type: string}
+        online: {type: boolean}
+        last_seen: {type: string, format: date-time}
+        cpu:
+          oneOf:
+            - {$ref: '#/components/schemas/OverviewCPU'}
+            - {type: 'null'}
+        memory:
+          oneOf:
+            - {$ref: '#/components/schemas/OverviewMemory'}
+            - {type: 'null'}
+        filesystems_sampled_at: {type: [string, 'null'], format: date-time}
+        filesystems:
+          type: array
+          items: {$ref: '#/components/schemas/OverviewFilesystem'}
+        gpus:
+          type: array
+          items: {$ref: '#/components/schemas/OverviewGPU'}
+    OverviewCPU:
+      type: object
+      required: [window_start, window_end, observed_seconds, utilization_percent]
+      properties:
+        window_start: {type: string, format: date-time}
+        window_end: {type: string, format: date-time}
+        observed_seconds: {type: number, minimum: 0, maximum: 60}
+        utilization_percent: {type: [number, 'null'], minimum: 0, maximum: 100}
+    OverviewMemory:
+      type: object
+      required: [sampled_at, used_bytes, total_bytes, used_percent]
+      properties:
+        sampled_at: {type: string, format: date-time}
+        used_bytes: {type: [string, 'null'], pattern: '^[0-9]+$'}
+        total_bytes: {type: [string, 'null'], pattern: '^[0-9]+$'}
+        used_percent: {type: [number, 'null'], minimum: 0, maximum: 100}
+    OverviewFilesystem:
+      type: object
+      required: [mountpoint, source, filesystem_type, sampled_at, used_bytes, total_bytes, available_bytes, used_percent]
+      properties:
+        mountpoint: {type: string}
+        source: {type: [string, 'null']}
+        filesystem_type: {type: string}
+        sampled_at: {type: string, format: date-time}
+        used_bytes: {type: [string, 'null'], pattern: '^[0-9]+$'}
+        total_bytes: {type: [string, 'null'], pattern: '^[0-9]+$'}
+        available_bytes: {type: [string, 'null'], pattern: '^[0-9]+$'}
+        used_percent: {type: [number, 'null'], minimum: 0, maximum: 100}
+    OverviewGPU:
+      type: object
+      required: [gpu_id, uuid, index, name, window_start, window_end, sampled_at, memory_sampled_at, observed_seconds, memory_used_bytes, memory_total_bytes, memory_used_percent, gpu_core_utilization_percent, gpu_bandwidth_utilization_percent]
+      properties:
+        gpu_id: {type: string, pattern: '^[0-9]+$'}
+        uuid: {type: string}
+        index: {type: [integer, 'null'], minimum: 0}
+        name: {type: string}
+        window_start: {type: [string, 'null'], format: date-time}
+        window_end: {type: [string, 'null'], format: date-time}
+        sampled_at: {type: [string, 'null'], format: date-time}
+        memory_sampled_at: {type: [string, 'null'], format: date-time}
+        observed_seconds: {type: number, minimum: 0, maximum: 60}
+        memory_used_bytes: {type: [string, 'null'], pattern: '^[0-9]+$'}
+        memory_total_bytes: {type: [string, 'null'], pattern: '^[0-9]+$'}
+        memory_used_percent: {type: [number, 'null'], minimum: 0, maximum: 100}
+        gpu_core_utilization_percent: {type: [number, 'null'], minimum: 0, maximum: 100}
+        gpu_bandwidth_utilization_percent:
+          description: NVML memory activity percentage used as the bandwidth utilization indicator.
+          type: [number, 'null']
+          minimum: 0
+          maximum: 100
+        occupants:
+          description: |
+            Null when current occupants are unknown, including offline servers and
+            older samples. Older API versions may omit this field.
+          type: [object, 'null']
+          required: [complete, users]
+          properties:
+            complete:
+              description: The observed process count is known and every observed process was mapped to a UID.
+              type: boolean
+            users:
+              description: Empty when the card has no observed processes and the process count is known.
+              type: array
+              items:
+                type: object
+                required: [uid, username, memory_used_bytes]
+                properties:
+                  uid: {type: integer, minimum: 0}
+                  username: {type: [string, 'null']}
+                  memory_used_bytes:
+                    description: Sum of the user's process memory on the card, or null if any of those readings are missing.
+                    type: [string, 'null']
+                    pattern: '^[0-9]+$'
+    Users:
+      type: object
+      properties:
+        server_id: {"type":["string","null"],"pattern":"^[0-9]+$"}
+        uid: {"type":["integer","null"],"minimum":0}
+        username: {"type":["string","null"]}
+        default_selected: {"type":"boolean"}
+    Network:
+      type: object
+      properties:
+        server_id: {"type":["string","null"],"pattern":"^[0-9]+$"}
+        uid: {"type":["integer","null"],"minimum":0}
+        username: {"type":["string","null"]}
+        hour: {"type":"string","format":"date-time"}
+        bucket_start: {"type":"string","format":"date-time"}
+        bucket_end: {"type":"string","format":"date-time"}
+        granularity: {"type":"string","enum":["hour","6h","day","week","month","year"]}
+        ipv4_down_bytes: {"type":"string","pattern":"^[0-9]+$"}
+        ipv4_up_bytes: {"type":"string","pattern":"^[0-9]+$"}
+        ipv6_down_bytes: {"type":"string","pattern":"^[0-9]+$"}
+        ipv6_up_bytes: {"type":"string","pattern":"^[0-9]+$"}
+        unknown_down_bytes: {"type":"string","pattern":"^[0-9]+$"}
+        unknown_up_bytes: {"type":"string","pattern":"^[0-9]+$"}
+    Connections:
+      type: object
+      properties:
+        server_id: {"type":["string","null"],"pattern":"^[0-9]+$"}
+        uid: {"type":["integer","null"],"minimum":0}
+        username: {"type":["string","null"]}
+        timestamp: {"type":"string","format":"date-time"}
+        family: {"type":"integer","minimum":0}
+        protocol: {"type":"integer","minimum":0}
+        laddr: {"type":["string","null"]}
+        raddr: {"type":["string","null"]}
+        lport: {"type":"integer","minimum":0}
+        rport: {"type":"integer","minimum":0}
+        domain: {"type":["string","null"]}
+        netns: {"type":"string","pattern":"^[0-9]+$"}
+        send_bytes: {"type":"string","pattern":"^[0-9]+$"}
+        recv_bytes: {"type":"string","pattern":"^[0-9]+$"}
+        send_ops: {"type":"string","pattern":"^[0-9]+$"}
+        recv_ops: {"type":"string","pattern":"^[0-9]+$"}
+        events: {"type":"string","pattern":"^[0-9]+$"}
+        pid: {"type":["integer","null"],"minimum":0}
+        ppid: {"type":["integer","null"],"minimum":0}
+        gppid: {"type":["integer","null"],"minimum":0}
+        program: {"type":["object","null"],"properties":{"name":{"type":"string"},"exe":{"type":"string"},"cmdline":{"type":"string"}}}
+        parent: {"type":["object","null"],"properties":{"name":{"type":"string"},"exe":{"type":"string"},"cmdline":{"type":"string"}}}
+        grandparent: {"type":["object","null"],"properties":{"name":{"type":"string"},"exe":{"type":"string"},"cmdline":{"type":"string"}}}
+    GPUUsers:
+      type: object
+      if:
+        required: [bucket_start]
+      else:
+        required: [server_id, uid]
+      properties:
+        server_id: {"type":"string","pattern":"^[0-9]+$"}
+        uid: {"type":"integer","minimum":0}
+        username: {"type":["string","null"]}
+        hour: {"type":"string","format":"date-time"}
+        bucket_start: {"type":"string","format":"date-time"}
+        bucket_end: {"type":"string","format":"date-time"}
+        granularity: {"type":"string","enum":["hour","6h","day","week","month","year"]}
+        occupied_card_hours: {"type":"number"}
+        memory_card_hours: {"type":"number"}
+        core_card_hours:
+          type: [number, 'null']
+          description: Sum of attributable samples. Null when no sample could be attributed.
+        bandwidth_card_hours:
+          type: [number, 'null']
+          description: Sum of attributable samples. Null when no sample could be attributed.
+        combined_card_hours: {"type":["number","null"]}
+    GPUDevices:
+      type: object
+      properties:
+        server_id: {"type":"string","pattern":"^[0-9]+$"}
+        hour: {"type":"string","format":"date-time"}
+        bucket_start: {"type":"string","format":"date-time"}
+        bucket_end: {"type":"string","format":"date-time"}
+        granularity: {"type":"string","enum":["hour","6h","day","week","month","year"]}
+        gpu_id: {"type":"string","pattern":"^[0-9]+$"}
+        uuid: {"type":"string"}
+        name: {"type":"string"}
+        memory_total_bytes: {"type":["string","null"],"pattern":"^[0-9]+$"}
+        observed_card_hours: {"type":"number"}
+        occupied_card_hours: {"type":["number","null"]}
+        idle_card_hours: {"type":["number","null"]}
+        occupancy_percent: {"type":["number","null"]}
+        idle_percent: {"type":["number","null"]}
+        gpu_utilization_percent: {"type":["number","null"]}
+        memory_utilization_percent: {"type":["number","null"]}
+        encoder_utilization_percent: {"type":["number","null"]}
+        decoder_utilization_percent: {"type":["number","null"]}
+        average_memory_used_bytes: {"type":["number","null"]}
+        memory_used_observed_card_hours:
+          type: [number, 'null']
+          description: Card-hours with observed VRAM usage, used to weight average_memory_used_bytes across devices.
+        peak_memory_used_bytes: {"type":["string","null"],"pattern":"^[0-9]+$"}
+    GPUHosts:
+      type: object
+      properties:
+        server_id: {"type":"string","pattern":"^[0-9]+$"}
+        hour: {"type":"string","format":"date-time"}
+        bucket_start: {"type":"string","format":"date-time"}
+        bucket_end: {"type":"string","format":"date-time"}
+        granularity: {"type":"string","enum":["hour","6h","day","week","month","year"]}
+        observed_card_hours: {"type":"number"}
+        occupied_card_hours: {"type":["number","null"]}
+        idle_card_hours: {"type":["number","null"]}
+        occupancy_percent: {"type":["number","null"]}
+        idle_percent: {"type":["number","null"]}
+        gpu_utilization_percent: {"type":["number","null"]}
+        memory_utilization_percent: {"type":["number","null"]}
+        encoder_utilization_percent: {"type":["number","null"]}
+        decoder_utilization_percent: {"type":["number","null"]}
+        average_memory_used_bytes: {"type":["number","null"]}
+        memory_used_percent:
+          type: [number, 'null']
+          description: Used bytes divided by device capacity, weighted by observed capacity over time. Devices with unknown capacity and missing usage samples are excluded. Null when no matched samples are available.
+        peak_memory_used_bytes: {"type":["string","null"],"pattern":"^[0-9]+$"}
+    GPUProcesses:
+      type: object
+      properties:
+        server_id: {"type":["string","null"],"pattern":"^[0-9]+$"}
+        uid: {"type":["integer","null"],"minimum":0}
+        username: {"type":["string","null"]}
+        timestamp: {"type":"string","format":"date-time"}
+        gpu_id: {"type":"string","pattern":"^[0-9]+$"}
+        pid: {"type":"integer","minimum":0}
+        process_start_time: {"type":["string","null"],"format":"date-time"}
+        memory_used_bytes: {"type":["string","null"],"pattern":"^[0-9]+$"}
+        sm_utilization: {"type":["integer","null"],"minimum":0}
+        memory_utilization: {"type":["integer","null"],"minimum":0}
+        encoder_utilization: {"type":["integer","null"],"minimum":0}
+        decoder_utilization: {"type":["integer","null"],"minimum":0}
+        program: {"type":["object","null"],"properties":{"name":{"type":"string"},"exe":{"type":"string"},"cmdline":{"type":"string"}}}
+    CPUUsers:
+      type: object
+      properties:
+        server_id: {"type":["string","null"],"pattern":"^[0-9]+$"}
+        uid: {"type":["integer","null"],"minimum":0}
+        username: {"type":["string","null"]}
+        hour: {"type":"string","format":"date-time"}
+        bucket_start: {"type":"string","format":"date-time"}
+        bucket_end: {"type":"string","format":"date-time"}
+        granularity: {"type":"string","enum":["hour","6h","day","week","month","year"]}
+        core_hours: {"type":"number"}
+        user_ns: {"type":"string","pattern":"^[0-9]+$"}
+        system_ns: {"type":"string","pattern":"^[0-9]+$"}
+    CPUHosts:
+      type: object
+      properties:
+        server_id: {"type":"string","pattern":"^[0-9]+$"}
+        hour: {"type":"string","format":"date-time"}
+        bucket_start: {"type":"string","format":"date-time"}
+        bucket_end: {"type":"string","format":"date-time"}
+        granularity: {"type":"string","enum":["hour","6h","day","week","month","year"]}
+        observed_seconds: {"type":"number"}
+        utilization_percent: {"type":["number","null"]}
+        idle_percent: {"type":["number","null"]}
+        iowait_percent: {"type":["number","null"]}
+    CPUProcesses:
+      type: object
+      properties:
+        server_id: {"type":["string","null"],"pattern":"^[0-9]+$"}
+        uid: {"type":["integer","null"],"minimum":0}
+        username: {"type":["string","null"]}
+        timestamp: {"type":"string","format":"date-time"}
+        pid: {"type":"integer","minimum":0}
+        process_start_time: {"type":["string","null"],"format":"date-time"}
+        observed_seconds: {"type":"number"}
+        user_ns: {"type":["string","null"],"pattern":"^[0-9]+$"}
+        system_ns: {"type":["string","null"],"pattern":"^[0-9]+$"}
+        thread_count_max: {"type":["integer","null"],"minimum":0}
+        memory_sample_time: {"type":["string","null"],"format":"date-time"}
+        memory_pss_bytes: {"type":["string","null"],"pattern":"^[0-9]+$"}
+        swap_pss_bytes: {"type":["string","null"],"pattern":"^[0-9]+$"}
+        program: {"type":["object","null"],"properties":{"name":{"type":"string"},"exe":{"type":"string"},"cmdline":{"type":"string"}}}
+    MemoryUsers:
+      type: object
+      properties:
+        server_id: {"type":["string","null"],"pattern":"^[0-9]+$"}
+        uid: {"type":["integer","null"],"minimum":0}
+        username: {"type":["string","null"]}
+        hour: {"type":"string","format":"date-time"}
+        bucket_start: {"type":"string","format":"date-time"}
+        bucket_end: {"type":"string","format":"date-time"}
+        granularity: {"type":"string","enum":["hour","6h","day","week","month","year"]}
+        gib_hours: {"type":["number","null"]}
+        swap_gib_hours: {"type":["number","null"]}
+        peak_pss_bytes: {"type":["string","null"],"pattern":"^[0-9]+$"}
+        peak_swap_pss_bytes: {"type":["string","null"],"pattern":"^[0-9]+$"}
+    MemoryHosts:
+      type: object
+      properties:
+        server_id: {"type":"string","pattern":"^[0-9]+$"}
+        hour: {"type":"string","format":"date-time"}
+        bucket_start: {"type":"string","format":"date-time"}
+        bucket_end: {"type":"string","format":"date-time"}
+        granularity: {"type":"string","enum":["hour","6h","day","week","month","year"]}
+        observed_seconds: {"type":["number","null"]}
+        average_total_bytes: {"type":["number","null"]}
+        average_used_bytes: {"type":["number","null"]}
+        peak_used_bytes: {"type":["string","null"],"pattern":"^[0-9]+$"}
+        average_swap_total_bytes: {"type":["number","null"]}
+        average_swap_used_bytes: {"type":["number","null"]}
+        peak_swap_used_bytes: {"type":["string","null"],"pattern":"^[0-9]+$"}
+    DiskCurrent:
+      type: object
+      properties:
+        server_id: {"type":["string","null"],"pattern":"^[0-9]+$"}
+        uid: {"type":["integer","null"],"minimum":0}
+        username: {"type":["string","null"]}
+        timestamp: {"type":"string","format":"date-time"}
+        home_path: {"type":"string"}
+        used_bytes: {"type":"string","pattern":"^[0-9]+$"}
+    DiskHistory:
+      type: object
+      properties:
+        server_id: {"type":["string","null"],"pattern":"^[0-9]+$"}
+        uid: {"type":["integer","null"],"minimum":0}
+        username: {"type":["string","null"]}
+        hour: {"type":"string","format":"date-time"}
+        bucket_start: {"type":"string","format":"date-time"}
+        bucket_end: {"type":"string","format":"date-time"}
+        granularity: {"type":"string","enum":["hour","6h","day","week","month","year"]}
+        home_path: {"type":["string","null"]}
+        average_bytes: {"type":"string"}
+        min_bytes: {"type":"string","pattern":"^[0-9]+$"}
+        max_bytes: {"type":"string","pattern":"^[0-9]+$"}
+        sample_count: {"type":"integer","minimum":0}

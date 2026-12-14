@@ -1,0 +1,180 @@
+syntax = "proto3";
+
+package icps.v1;
+option go_package = "icps-labhub/protocol";
+
+service Telemetry {
+  rpc Register(Identity) returns (Registration);
+  rpc Report(Batch) returns (Receipt);
+}
+
+message Identity {
+  string uuid = 1;
+  string display_name = 2;
+}
+
+message Registration {
+  int64 server_id = 1;
+}
+
+message Receipt {
+  // Older Panels leave this unset, so Agents retain pending alerts.
+  bool alerts_accepted = 1;
+}
+
+message Account {
+  uint32 uid = 1;
+  string name = 2;
+}
+
+message Program {
+  string name = 1;
+  string exe = 2;
+  string cmdline = 3;
+}
+
+message Process {
+  uint32 uid = 1;
+  int32 pid = 2;
+  int64 start_ns = 3;
+  Program program = 4;
+}
+
+message NetworkSample {
+  int64 time_ns = 1;
+  uint32 uid = 2;
+  int32 pid = 3;
+  int32 ppid = 4;
+  int32 gppid = 5;
+  Program program = 6;
+  Program parent = 7;
+  Program grandparent = 8;
+  uint32 family = 9;
+  uint32 ip_protocol = 10;
+  string laddr = 11;
+  string raddr = 12;
+  uint32 lport = 13;
+  uint32 rport = 14;
+  uint64 netns = 15;
+  string domain = 16;
+  uint64 send_bytes = 17;
+  uint64 recv_bytes = 18;
+  uint64 send_ops = 19;
+  uint64 recv_ops = 20;
+}
+
+message GPUProcess {
+  Process process = 1;
+  optional uint64 memory_used = 2;
+  optional uint32 sm_utilization = 3;
+  optional uint32 memory_utilization = 4;
+  optional uint32 encoder_utilization = 5;
+  optional uint32 decoder_utilization = 6;
+}
+
+message GPUFrame {
+  int64 time_ns = 1;
+  double observed_seconds = 2;
+  string uuid = 3;
+  string name = 4;
+  int32 index = 5;
+  optional uint64 memory_total = 6;
+  optional uint64 memory_used = 7;
+  optional uint32 gpu_utilization = 8;
+  optional uint32 memory_utilization = 9;
+  optional uint32 encoder_utilization = 10;
+  optional uint32 decoder_utilization = 11;
+  optional int32 process_count = 12;
+  repeated GPUProcess processes = 13;
+}
+
+message CPUTicks {
+  uint64 user = 1;
+  uint64 system = 2;
+  uint64 nice = 3;
+  uint64 idle = 4;
+  uint64 iowait = 5;
+  uint64 irq = 6;
+  uint64 softirq = 7;
+  uint64 steal = 8;
+}
+
+message HostMemory {
+  int64 time_ns = 1;
+  double observed_seconds = 2;
+  optional uint64 total = 3;
+  optional uint64 available = 4;
+  optional uint64 free = 5;
+  optional uint64 cached = 6;
+  optional uint64 buffers = 7;
+  optional uint64 swap_total = 8;
+  optional uint64 swap_free = 9;
+}
+
+message CPUHost {
+  int64 time_ns = 1;
+  double observed_seconds = 2;
+  int32 cpu_count = 3;
+  CPUTicks cpu = 4;
+  HostMemory memory = 5;
+  int64 window_end_ns = 6;
+}
+
+message ProcessMemory {
+  int64 time_ns = 1;
+  double observed_seconds = 2;
+  optional uint64 pss = 3;
+  optional uint64 swap_pss = 4;
+}
+
+message CPUProcess {
+  int64 time_ns = 1;
+  Process process = 2;
+  double observed_seconds = 3;
+  uint64 cpu_user = 4;
+  uint64 cpu_system = 5;
+  uint32 thread_count_max = 6;
+  ProcessMemory memory = 7;
+}
+
+message DiskSample {
+  int64 time_ns = 1;
+  uint32 uid = 2;
+  string home_path = 3;
+  uint64 used_bytes = 4;
+}
+
+message FilesystemMount {
+  string mountpoint = 1;
+  string source = 2;
+  string filesystem_type = 3;
+  int64 time_ns = 4;
+  optional uint64 total_bytes = 5;
+  optional uint64 used_bytes = 6;
+  optional uint64 available_bytes = 7;
+}
+
+message FilesystemSnapshot {
+  int64 time_ns = 1;
+  repeated FilesystemMount mounts = 2;
+}
+
+message AgentAlert {
+  string component = 1;
+  string code = 2;
+  int64 first_at_ns = 3;
+  int64 last_at_ns = 4;
+}
+
+message Batch {
+  Identity identity = 1;
+  int64 sent_at_ns = 2;
+  repeated Account accounts = 3;
+  repeated NetworkSample network = 4;
+  repeated GPUFrame gpu = 5;
+  repeated CPUHost cpu_hosts = 6;
+  repeated CPUProcess cpu_processes = 7;
+  repeated DiskSample disk = 8;
+  FilesystemSnapshot filesystems = 9;
+  repeated AgentAlert alerts = 10;
+}

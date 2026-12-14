@@ -1,0 +1,18 @@
+http_listen: 0.0.0.0:8080
+grpc_listen: 0.0.0.0:8443
+client_secret: ""
+tls_cert: ""
+tls_key: ""
+database_url: "postgres://icps@postgres:5432/icps?sslmode=disable"
+max_connections: 12
+max_batch_bytes: 67108864
+query_timeout: 20s
+write_timeout: 45s
+online_timeout: 150s
+cleanup_interval: 24h
+timezone: Asia/Shanghai
+network: {detail_days: 90, hourly_days: 0}
+gpu: {detail_days: 90, hourly_days: 0}
+cpu: {detail_days: 90, hourly_days: 0}
+disk: {detail_days: 90, hourly_days: 0}
+gpu_weights: {memory: 5, core: 3, bandwidth: 2}

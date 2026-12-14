@@ -1,0 +1,45 @@
+uuid: ""
+display_name: example-server
+panel_address: 192.0.2.10:8443
+client_secret: ""
+tls: false
+tls_ca: ""
+tls_server_name: ""
+gzip: true
+timezone: Asia/Shanghai
+report_interval: 60s
+request_timeout: 45s
+account_interval: 5m
+max_batch_bytes: 67108864
+
+network:
+  enabled: true
+  map_capacity: 65536
+  poll_interval: 1s
+  window: 10s
+  # At deployment, put loopback ranges and this host's own IPv4 addresses in the remote list.
+  exclude_remote_addresses: []
+  exclude_local_addresses: []
+gpu:
+  enabled: true
+  interval: 1s
+cpu:
+  enabled: true
+  interval: 1s
+  window: 60s
+  pss_interval: 60s
+disk:
+  enabled: true
+  index_path: ./data/disk-index.sqlite
+  incremental_interval: 1h
+  full_interval: 168h
+  nice: 19
+  io_idle: true
+# Mounted filesystem capacity for the overview.
+filesystems:
+  enabled: true
+local_storage:
+  enabled: true
+  path: ./data/agent.db
+  retention_days: 90
+  cleanup_interval: 24h
