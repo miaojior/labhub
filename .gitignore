@@ -26,3 +26,12 @@ dist/
 /data/
 /agent.env
 /agent/agent.env
+
+# Keep local documentation and site content out of the public source tree.
+*.md
+!/README.md
+!/AGENTS.md
+/docs/*
+!/docs/deployment.md
+/maintance/
+/.gitea/

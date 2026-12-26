@@ -1,96 +1,241 @@
-# ICPS V1 部署
+# LabHub 部署指南
 
-中心主机运行 Panel 与 PostgreSQL。每台受监控主机运行 Agent。以下命令是仓库的部署入口。实际服务器的地址和维护记录由运维目录维护。
+目标是在一台 Linux x86-64 主机上先跑通一个监控站点和一个 Agent。已有中心服务时，直接看「接入其他主机」或「升级与备份」。示例在仓库根目录用 Bash 执行，每个步骤成功后再继续。
 
-WebUI 与 Wiki 共用 Nginx，配置及文章更新见 [同站部署](wiki-deployment.md)。
+## 1. 准备主机与源码
 
-## 中心 Panel
+| 位置 | 需要 | 用途 |
+| --- | --- | --- |
+| 中心主机 | Docker Engine、Docker Compose 插件 2.24.4 或更新版本 | 运行 PostgreSQL 17、Panel、Nginx。站点配置使用 [Compose 的 !override](https://docs.docker.com/reference/compose-file/merge/#replace-value) |
+| 构建机，可与中心同机 | Git、Go 1.26 或更新版本、Make、Node.js 22、npm | 构建 Linux Agent 和双语站点 |
+| 被监控主机 | Linux x86-64、systemd、sudo、可读取宿主机的 `/proc` | 运行 Agent。GPU 和网络探针的额外要求见第 5 节 |
 
-在仓库根目录操作。将模板复制一次，升级沿用原配置。
+以下示例在中心主机完成构建，另需 OpenSSL、curl、rsync 和 GNU coreutils。使用有 Docker 操作权限的普通账户。先确认 8080、8443 空闲。
 
-```sh
-cp panel/panel.example.yaml panel/panel.yaml
-docker compose -f panel/compose.yaml --env-file panel/.env up -d --build
-curl --fail http://127.0.0.1:8080/healthz
+```bash
+git clone https://github.com/miaojior/labhub.git
+cd labhub
+docker compose version
+go version
+node --version
+ss -ltn 'sport = :8080 or sport = :8443'
 ```
 
-`panel/.env` 保存 `POSTGRES_PASSWORD` 和 `ICPS_CLIENT_SECRET`，权限设为 0600。Compose 默认只在宿主机环回暴露 HTTP 8080 与 gRPC 8443。其他服务器需要连 gRPC 时，用 `ICPS_GRPC_BIND` 指定中心主机的可信内网地址。组内访问查询接口时配置 `ICPS_HTTP_BIND` 或同源反向代理。PostgreSQL 通过 Compose 内部网络访问。HTTP 查询可返回进程完整命令行，访问范围应是组内可信网络。
+| 流向 | 默认地址 | 用途 |
+| --- | --- | --- |
+| 浏览器 → Nginx | `127.0.0.1:8080` | 监控、Wiki、只读 API 共用一个入口 |
+| Agent → Panel | `127.0.0.1:8443` | gRPC 批次上报，默认明文 |
+| Nginx → Panel | `panel:8080` | Compose 内部 HTTP |
+| Panel → PostgreSQL | `postgres:5432` | Compose 内部数据库 |
 
-配置模板列明监听、TLS、连接池、超时、默认时区、GPU 权重和保留周期。若启用 gRPC TLS，给容器挂载证书及私钥，并在 Panel YAML 填入容器内绝对路径。首次启动自动执行 SQL 迁移，备份和升级应保护 Compose 数据卷。
+## 2. 构建并启动中心站点
 
-### 数据库迁移与日志
+### 构建
 
-Panel 启动时在事务中按文件名顺序执行尚未记录的迁移，`schema_migrations` 保存已执行版本。迁移由数据库事务锁串行化，失败时回滚并终止启动。启动还检查小时汇总表的目标字段，迁移成功且检查通过后记录已执行版本和最新版本。新迁移使用新文件，已经发布的迁移文件保持不变。升级前备份 PostgreSQL 数据，先在测试数据库运行集成测试。
-
-Agent 和 Panel 默认以 INFO 级别向标准错误输出结构化文本日志，支持启动参数 `-log-level DEBUG`、`INFO`、`WARN` 或 `ERROR`。DEBUG 包含成功上报的批次时间与各类记录数量，以及 Panel 的批次接收和查询耗时。查询超时、上报失败和迁移失败也会记录。密钥和完整查询参数不写入这些日志。
-
-Agent 的日志查看方式为 `journalctl -u icps-agent.service -n 100 --no-pager`。容器 Panel 使用 `docker compose -f panel/compose.yaml --env-file panel/.env logs --tail=100 panel`。排查单个失败批次时，可根据两端的 `sent_at_ns` 和 Panel 日志中的 Agent UUID 对照。远程上报失败的批次不会自动重发，SQLite 本地归档也没有自动补传机制。
-
-## 历史明细合并
-
-1. 先用 `pg_dump -Fc` 备份全库，保存校验和，使用 `pg_restore --exit-on-error --file=/dev/null` 验证归档可完整读取。预留新分区、排序临时文件和 WAL 空间。
-2. 先升级 Panel，检查启动日志中的 `005_detail_windows.sql` 和健康接口。迁移增加明细标记及分钟统计表。新 Agent 注册时要求 Panel 支持 `accepts_process_windows`。旧 Agent 可以在滚动更新期间继续上报。
-3. 将 Agent 的 `network.window` 设为 `60s`，保留原采样、上报周期及各采集开关。逐台升级并检查心跳、分钟统计及下一个五分钟边界后的进程明细。
-4. 从 `/api/v1/servers` 取得服务器数字 ID，逐台运行以下命令。默认一次处理一天。数据库负载允许时可通过 `-compact-workers` 指定并行天数。每个工作连接的排序操作可使用 256 MiB，多个排序会叠加。切换分区期间可能短暂阻塞同表读写。
-
-```sh
-docker compose exec -T panel /icps-panel -config /etc/icps/panel.yaml -compact-details "$SERVER_ID"
+```bash
+make build
+npm --prefix web ci --ignore-scripts --no-audit --no-fund
+npm --prefix wiki ci --ignore-scripts --no-audit --no-fund
+node scripts/build-site.mjs
 ```
 
-合并按服务器、日期和模块分事务。每个事务从旧样本重建相关分钟统计并校验新分区，使用写入锁复制并发到达的新格式记录，随后原子替换旧分区。已提交分区可跳过，失败后检查错误再重跑同一命令。原小时汇总继续使用。逐秒帧和窗口内单次读数只能从转换前备份恢复。需要回退时先停新 Agent 上报，在独立数据库验证备份恢复，核对备份之后新增的批次后再安排切换。
+`dist/icps-agent` 用于第 3 节。Panel 由 Compose 从源码构建。将生成的静态文件放到两个独立的宿主机目录。首次构建会创建空白的中英文 Wiki 入口。
 
-验收时核对 `cpu_memory_process_samples` 的时间戳能被 300 秒整除，`gpu_device_samples`、`gpu_process_samples` 和默认配置下的 `network_connections` 能被 60 秒整除。四表的 `NOT bucketed` 行数应为零。按完整历史小时对比明细及分钟统计与原小时汇总，再检查 `pg_database_size`、总览、用户趋势与新心跳。
-
-## 总览升级
-
-先升级 Panel，启动会应用 `003_overview.sql`。确认 `GET /api/v1/overview` 返回服务器列表，再升级各台 Linux Agent。旧 Agent 可继续上报。升级后等待新的完整批次到达，用 `filesystems_sampled_at` 和 `filesystems` 核对挂载快照。
-
-Agent 默认启用每分钟挂载容量采集，已有 YAML 可直接使用。可通过 `filesystems.enabled: false` 关闭该主机的容量采集。挂载容量与 `disk.enabled` 控制的家目录统计分别配置。
-
-挂载容量采集默认排除 `/run`、`/snap` 及其子目录中的挂载点。更新 Agent 后，Panel 在收到下一份完整挂载快照时更新总览和磁盘页。
-
-## 通知中心升级
-
-先升级 Panel，启动时会执行 `004_notifications.sql`。确认 `GET /api/v1/notifications` 返回通知列表，再升级需要异常上报的 Agent。旧 Agent 可继续上报现有指标。新版 Agent 仍可向旧 Panel 发送监控指标，异常要等新版 Panel 确认。排查通知时，把通知中的服务器、模块和发生时间与该 Agent 的日志对应起来。
-
-## Linux Agent
-
-平台为 Linux x86-64。网络探针需要支持 BTF/fexit 的内核，部署基线为 Linux 5.15 及以上。Agent 通过现有系统用户数据库和宿主机 /proc 读取数据，GPU 采集使用 glibc 动态加载器和已安装的 NVIDIA NVML。
-
-从 `icps-agent-linux-amd64.tar.gz` 安装。首次启动将 UUID 写回配置，原配置和 UUID 随升级保留。建议使用环境文件注入密钥。
-
-```sh
-sudo install -d -m 0700 /etc/icps
-sudo install -m 0755 icps-agent /usr/local/bin/icps-agent
-sudo install -m 0644 icps-agent.service /etc/systemd/system/icps-agent.service
-sudo install -m 0600 agent.example.yaml /etc/icps/agent.yaml
+```bash
+(
+  set -eu
+  test -s web/dist/index.html
+  test -s web/dist/wiki/docs/index.html
+  test -s web/dist/wiki/docs/en/index.html
+  install -d -m 0755 dist/site dist/wiki dist/wiki/docs
+  rsync -rt --exclude=/wiki/ web/dist/ dist/site/
+  rsync -rt web/dist/wiki/docs/ dist/wiki/docs/
+  chmod -R a+rX dist/site dist/wiki/docs
+)
 ```
 
-在 `/etc/icps/agent.yaml` 填写本机显示名称和 Panel gRPC 地址。将同一 `ICPS_CLIENT_SECRET` 填入权限为 0600 的 `/etc/icps/agent.env`。
+站点品牌可在 `dist/site/labhub-config.json` 中修改，例如 `{"groupName":"Example"}`。下次发布会从 [web/public/labhub-config.json](../web/public/labhub-config.json) 重新复制。私有名称在部署后写入。
 
-只需采集 GPU、CPU、内存和磁盘的服务器，可以在现有 `network` 配置段中设置 `enabled: false`。Agent 会跳过网络采集，仍通过 gRPC 上报心跳和其他已启用的指标。Panel 的用户筛选候选目前来自流量记录，仅选择这类服务器时，资源页面可手动输入 UID 或完整用户名。新服务器接入前需确认它能访问 Panel 的 gRPC 端口。
+### 首次生成配置
 
-启用网络采集时，可按以下示例排除地址，地址应替换为当前服务器自己的确切地址。
+以下命令专用于新安装。若检测到已有配置，先核对原项目名、卷和密钥，再按升级流程处理。`panel/panel.yaml` 只含非敏感配置，容器内 UID 65532 需要能读取它。两个随机密钥写在权限为 0600 的 `panel/.env` 中。
 
-```yaml
-network:
-  exclude_remote_addresses:
-    - "127.0.0.0/8"
-    - "::1"
-    - "192.0.2.20"
-  exclude_local_addresses: []
+```bash
+(
+  set -eu
+  test ! -e panel/.env
+  test ! -e panel/panel.yaml
+  umask 077
+  db_password=$(openssl rand -hex 32)
+  agent_secret=$(openssl rand -hex 32)
+  printf 'POSTGRES_PASSWORD=%s\nICPS_CLIENT_SECRET=%s\n' "$db_password" "$agent_secret" > panel/.env
+  install -m 0644 panel/panel.example.yaml panel/panel.yaml
+)
 ```
 
-两组规则支持单个 IPv4、IPv6 与 CIDR。任一端匹配就会在 Agent 丢弃明细。单个接口 IP 只排除这一个地址。把业务网卡地址配置为本地排除会同时排除使用该网卡 IP 的正常收发，部署默认把本机地址放入远端列表。两表留空时采集所有地址。模板默认归档到 `/var/lib/icps-agent/data/agent.db`，留存 90 天。可按服务器用途关闭本地归档。
+### 启动
 
-家目录容量仅采集 root（UID 0）和 UID ≥ 1000 的账户。索引默认写入 `/var/lib/icps-agent/data/disk-index.sqlite`，与可选的采集归档 `agent.db` 分开。`disk.index_path` 可设置其他路径，Agent 运行账户需要有写入权限和足够磁盘空间。索引含家目录路径和文件元数据，应限制访问。重启时重新遍历家目录以核对停机期间的变化并恢复监听，沿用现有索引，只增删改有变化的记录。完整校准期间 SQLite 临时存储会记录观察到的路径。默认每小时处理文件变化，每七天全量校准。扫描按用户逐个完成并记录日志，失败保留之前的成功结果，下轮重试。增量周期未发现变化时跳过相应目录。`snapshot_interval` 与 `debounce_interval` 为兼容旧配置保留，当前不影响扫描。
+在当前终端定义 `hub`，重新登录后先在仓库根目录重新定义它。保持文件顺序和项目名一致。第二份配置把宿主机 HTTP 端口交给 Nginx。
 
-索引目录及其文件位于家目录中时，索引数据库及 SQLite 附属文件不参与容量统计，避免循环触发扫描。inotify 监听受内核限制，日志出现 `incomplete inotify coverage` 或 `file events lost` 时会进入全量校准。请查看内核监听限制和日志，按实际情况评估配置。上线前应对目标机器的真实目录实测扫描耗时、进程和服务内存、监听数量、索引体积及 I/O。
+```bash
+hub() {
+  docker compose -p labhub --env-file panel/.env \
+    -f panel/compose.yaml -f panel/compose.web.yaml "$@"
+}
+hub config --quiet
+hub up -d --build
+hub ps
+hub logs --tail=50 panel
+```
 
-```sh
+预期 `postgres` 为 healthy，`panel` 和 `web` 为运行状态。首次启动 Panel 自动迁移数据库，日志应出现 `PostgreSQL migrations verified` 和 `Panel listening`。数据库使用 Compose 命名卷 `postgres_data`，默认完整卷名为 `labhub_postgres_data`。
+
+```bash
+curl -fsS http://127.0.0.1:8080/healthz
+curl -fsS http://127.0.0.1:8080/api/v1/servers
+```
+
+健康检查应返回 `{"status":"ok"}`。新库的 `rows` 为空数组，接入 Agent 后再看主机数据。
+
+## 3. 在同机安装第一个 Agent
+
+本节以新主机为例。先采集 CPU、内存和挂载容量，便于在没有 NVIDIA 驱动或 eBPF 支持的主机上验证上报。安装前核对主机上已有的同名服务。
+
+```bash
+(
+  set -eu
+  sudo test ! -e /etc/icps/agent.yaml
+  sudo test ! -e /etc/icps/agent.env
+  sudo test ! -e /usr/local/bin/icps-agent
+  sudo test ! -e /etc/systemd/system/icps-agent.service
+  sudo install -d -m 0700 /etc/icps
+  sudo install -m 0755 dist/icps-agent /usr/local/bin/icps-agent
+  sudo install -m 0644 agent/deploy/icps-agent.service /etc/systemd/system/icps-agent.service
+  sudo sh -eu -c 'umask 077
+    grep "^ICPS_CLIENT_SECRET=" panel/.env > /etc/icps/agent.env'
+  sudo sh -eu -c 'umask 077
+    cat > /etc/icps/agent.yaml' <<'YAML'
+uuid: ""
+display_name: compute-a
+panel_address: "127.0.0.1:8443"
+timezone: Asia/Shanghai
+cpu: {enabled: true}
+filesystems: {enabled: true}
+gpu: {enabled: false}
+network: {enabled: false}
+disk: {enabled: false}
+local_storage: {enabled: false}
+YAML
+)
+```
+
+```bash
 sudo systemctl daemon-reload
 sudo systemctl enable --now icps-agent.service
+sudo systemctl is-active icps-agent.service
 sudo journalctl -u icps-agent.service -n 50 --no-pager
 ```
 
-从中心验证 `GET /api/v1/servers` 能看到服务器和在线状态。等首批数据写入后验证网络、GPU、CPU、内存和家目录查询。生产部署以实机数据核对为准。
+首次启动会把 UUID 写回 `/etc/icps/agent.yaml`。升级保留这个文件，每台新主机使用独立的空 UUID 初始化。
+
+## 4. 验收
+
+默认上报周期 60 秒，在线超时 150 秒。等一至两个周期，在中心主机执行以下命令。
+
+```bash
+base=http://127.0.0.1:8080
+curl -fsS "$base/api/v1/servers"
+curl -fsS "$base/api/v1/overview"
+curl -fsS "$base/api/v1/notifications"
+for path in /overview /wiki/ /wiki/docs/ /wiki/docs/en/; do
+  curl -fsS -o /dev/null -w "%{http_code} $path\n" "$base$path"
+done
+```
+
+- `servers.rows` 中有 `compute-a`，`online` 为 `true`。约 65 秒后再次查询，确认 `last_seen` 增长。
+- `overview.rows` 中出现对应主机的 CPU、内存和挂载容量，浏览器打开 `/overview` 能看到相同主机。
+- 四个页面路径均返回 200。打开 `/wiki/`，切换语言后内嵌页面跟随切换。检查通知中心和 Agent 日志有无采集异常。
+
+从个人电脑访问只监听回环的站点，可在电脑端执行 `ssh -N -L 18080:127.0.0.1:8080 user@center.example.org`，将目标换成实际 SSH 主机，再打开 `http://127.0.0.1:18080/overview`。
+
+## 5. 接入其他主机与按需采集
+
+1. 在中心的 `panel/.env` 增加 `ICPS_GRPC_BIND=192.0.2.10`，将示例地址替换成中心实际内网接口地址。仅允许授权主机接入 8443。执行 `hub up -d`，再执行 `hub restart web` 让 Nginx 重新解析 Panel 地址。修改绑定后，同机 Agent 也要将 `panel_address` 改为该内网地址加 `:8443` 并重启。
+2. 将 `dist/icps-agent` 和 [systemd 单元](../agent/deploy/icps-agent.service) 通过可信通道传到目标主机，按第 3 节的目标路径、权限安装。在该机创建权限为 0600 的 `/etc/icps/agent.env`，只写入与中心相同的 `ICPS_CLIENT_SECRET=…` 一行。数据库密码仅用于中心主机。
+3. 以第 3 节的 YAML 或 [Agent 完整模板](../agent/agent.example.yaml) 为基础，设置独立的 `display_name`、空 `uuid` 和 `panel_address: "192.0.2.10:8443"`。按需修改下表开关，启动服务并逐台完成第 4 节验收。
+
+HTTP 查询免登录，包含用户名和进程命令行等数据。仅在可信网络中配置 `ICPS_HTTP_BIND` 供多人访问，或将站点置于带认证的 HTTPS 反向代理之后。跨不可信网络上报时，在 [Panel 配置](../panel/panel.example.yaml) 填写 `tls_cert` 和 `tls_key` 的容器内路径，按只读方式挂载证书及私钥并允许 UID 65532 读取。Agent 设置 `tls: true`，按需配置 `tls_ca` 和匹配证书的 `tls_server_name`。该 TLS 设置只作用于 gRPC。
+
+| Agent 配置 | 启用条件及影响 |
+| --- | --- |
+| `gpu.enabled` | 需要 glibc、NVIDIA 驱动和 NVML，先用 `nvidia-smi` 验证 |
+| `network.enabled` | 需要支持 BTF 和 fexit 的 Linux 内核。流量采集以 Linux 5.15 及以上为部署基线 |
+| `network.exclude_remote_addresses` | 例如 `["127.0.0.0/8", "::1", "192.0.2.20"]`。最后一项换成该节点自身地址，可排除本机自访并保留其他内网流量 |
+| `disk.enabled` | 按用户统计家目录。默认每小时增量处理，每七天全量校准。索引保存在 `/var/lib/icps-agent/data/disk-index.sqlite` |
+| `filesystems.enabled` | 单独控制挂载点容量统计，可在关闭家目录扫描时使用 |
+| `local_storage.enabled` | 完整模板默认开启本地采集归档，路径为 `/var/lib/icps-agent/data/agent.db`。第 3 节关闭归档以节约空间。归档与家目录索引独立，失败的上报批次不会自动补传 |
+
+在现有 YAML 键下修改配置，保存后执行 `sudo systemctl restart icps-agent.service`。中心和各 Agent 使用相同的统计时区。模板默认为 `Asia/Shanghai`。
+
+## 6. 单独更新 Wiki
+
+编辑 `wiki/index.md` 和 `wiki/en/index.md` 或新增本地文章，按需更新 [VitePress 导航](../wiki/.vitepress/config.mts)。每次构建先检查待发布内容。以下命令将公开整个构建目录给站点访问者。
+
+```bash
+(
+  set -eu
+  npm --prefix wiki run build
+  test -s wiki/.vitepress/dist/index.html
+  test -s wiki/.vitepress/dist/en/index.html
+  rsync -rt --delay-updates wiki/.vitepress/dist/ dist/wiki/docs/
+  chmod -R a+rX dist/wiki/docs
+)
+```
+
+Nginx 只读挂载 `dist/wiki`，更新后直接检查中英文页面。此命令保留旧文件。撤下文章时，同步移除对应的旧 HTML、搜索索引和静态资源，或发布到新的空目录后切换挂载。
+
+## 7. 升级与备份
+
+先记录当前提交和实际运行的 Compose 项目名，保留 `panel/.env`、`panel/panel.yaml`、Agent 配置及本地 Wiki 源文件。备份目录放在仓库外。
+
+```bash
+(
+  set -eu
+  umask 077
+  backup_dir=$(mktemp -d "$HOME/labhub-backup.XXXXXXXX")
+  hub exec -T postgres pg_dump -U icps -d icps -Fc > "$backup_dir/database.dump"
+  hub exec -T postgres pg_restore --exit-on-error --file=/dev/null < "$backup_dir/database.dump"
+  sha256sum "$backup_dir/database.dump" > "$backup_dir/SHA256SUMS"
+  printf 'Backup verified: %s\n' "$backup_dir"
+)
+```
+
+归档读取检查通过后，在隔离库试恢复并核对关键数据。更换代码版本，重复第 2 节构建和静态文件复制，复用原配置执行 `hub up -d --build` 和 `hub restart web`。Panel 会自动执行待应用的 SQL 迁移。检查日志、健康接口和数据库后再逐台更新 Agent。
+
+```bash
+sudo install -m 0755 dist/icps-agent /usr/local/bin/icps-agent.new
+sudo mv -f /usr/local/bin/icps-agent.new /usr/local/bin/icps-agent
+sudo systemctl restart icps-agent.service
+```
+
+如 systemd 单元有变更，同步更新单元并执行 `sudo systemctl daemon-reload` 后再重启。重复第 4 节验收。故障时暂停后续节点升级，保留现有卷和备份。涉及数据库结构变化的回退，先在隔离环境验证旧版服务与恢复后的数据。
+
+## 8. 排障与源码校验
+
+| 现象 | 先检查 |
+| --- | --- |
+| 8080 只能访问 API，或提示端口冲突 | `hub ps` 中只有 web 应发布 8080。检查是否同时加载两份 Compose 配置及 `!override` 支持 |
+| 站点 502 | `hub logs --tail=100 postgres panel web`。确认数据库健康、配置文件权限、迁移结果和 Panel 监听状态 |
+| Agent 运行但面板离线 | `sudo journalctl -u icps-agent.service -n 100 --no-pager`，核对 8443 可达性、两端密钥、TLS 和 `last_seen` |
+| Wiki 404 | 检查 `dist/wiki/docs/index.html` 和 `dist/wiki/docs/en/index.html` 及目录读取权限 |
+| 家目录长时间未更新 | 查看 Agent 扫描日志和通知时间，核对 `sysctl fs.inotify.max_user_watches fs.inotify.max_queued_events`，检查索引盘空间 |
+
+需要跟踪批次时，两端均支持 `-log-level DEBUG`。用 `sent_at_ns` 对照上报和接收日志。源码校验在安装前端依赖后执行。
+
+```bash
+make test
+npm --prefix web run typecheck
+npm --prefix web run lint
+npm --prefix web test -- --no-file-parallelism --testTimeout 20000
+node scripts/build-site.mjs
+```

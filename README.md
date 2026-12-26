@@ -1,33 +1,28 @@
-# ICPS 信息中心 · ICPS LabHub
+# LabHub
 
-ICPS LabHub 是 ICPS 课题组的信息中心。当前版本包含从 ICPS 服务器监控面板独立复制的监控模块，集中展示 Linux 服务器用户的网络流量、GPU、CPU、内存和磁盘使用情况。Agent 负责数据采集，Panel 将采集结果写入 PostgreSQL 并提供查询接口。
+LabHub 是一个面向实验室和小型计算集群的服务器监控站点。可以从一页查看多台 Linux 主机，按用户和时段统计网络流量、GPU、CPU、内存及磁盘使用量，并在同一站点维护中英文知识库。
 
-从 v0.2.0 起，原服务器监控面板在同一仓库中以 ICPS LabHub 名称继续发布，提供服务器监控和 VitePress 知识库。项目架构见 [项目需求与架构](docs/labhub.md)，文档维护约定见 [Wiki](wiki/README.md)。
+**[部署指南](docs/deployment.md)** · [AI 操作入口](AGENTS.md) · [HTTP API](panel/openapi.yaml)
 
-## 课题组名称
+## 先跑通一台机器
 
-WebUI 从 [web/public/labhub-config.json](web/public/labhub-config.json) 读取可编辑的组名。默认组名为 `ICPS`，中文界面显示为“ICPS 信息中心”，英文界面显示为“ICPS LabHub”。部署后可直接编辑构建产物中的 `web/dist/labhub-config.json`，无需重新编译，页面每次加载都会读取最新设置。
+准备一台使用 systemd 的 Linux x86-64 主机。按部署指南构建站点、启动中心服务，再在同机安装一个 Agent。首次验证可以只启用 CPU、内存和挂载容量采集。
 
-## 构建与运行
+| 位置 | 运行内容 | 验收 |
+| --- | --- | --- |
+| 中心主机 | Docker Compose 运行 Nginx、Panel 和 PostgreSQL | 打开 `http://127.0.0.1:8080/overview` |
+| 每台被监控主机 | systemd 运行 `icps-agent`，通过 gRPC 上报 | 在总览中看到主机在线，心跳持续更新 |
+| 同站 Wiki | VitePress 生成静态页面 | 打开 `/wiki/`，切换中英文 |
 
-| 入口 | 内容 |
-| --- | --- |
-| [LabHub 需求与架构](docs/labhub.md) | 信息中心定位、现有监控模块与 VitePress 知识库计划。 |
-| [系统设计](docs/design.md) | 从原监控面板继承的资源采集与统计设计。 |
-| [开发](docs/development.md) | 目录、配置、数据管道和测试入口。 |
-| [部署](docs/deployment.md) | Panel Compose 与 Linux Agent systemd。 |
-| [WebUI 设计](docs/webui.md) | 监控模块页面、统计口径和接口。 |
-| [Wiki 部署](docs/wiki-deployment.md) | 同站部署与宿主机 Wiki 目录独立更新。 |
-| [WebUI 开发](web/README.md) | 前端品牌配置、开发、测试和构建。 |
+监控查询免登录，能查看用户名、进程命令行等信息。部署示例默认只绑定本机回环地址。多人访问时，请在受信网络或带认证的反向代理后提供服务。
 
-使用 Go 1.26 或更新版本。
+## 定制与开发
 
-```sh
-make test
-make release
-npm --prefix web ci --ignore-scripts --no-audit --no-fund
-npm --prefix wiki ci --ignore-scripts --no-audit --no-fund
-node scripts/build-site.mjs
-```
+- 在 [运行时配置](web/public/labhub-config.json) 设置 `groupName`。默认名称为 `Example`。
+- Wiki 首次构建生成中英文空首页。可在本地编辑 `wiki/index.md` 和 `wiki/en/index.md`，文章默认由 Git 忽略。
+- 后端使用 Go，前端使用 React、TypeScript 和 Vite。运行 `make test` 测试后端。前端依赖和验证命令见[部署指南](docs/deployment.md)。
+- 服务名、环境变量及协议沿用 `icps` 前缀。部署时按模板中的名称配置。
 
-Go 构建产物位于自动生成的 `dist/`。Agent 为 Linux x86-64 单二进制，GPU 支持依赖宿主机 glibc 和 NVIDIA 驱动。Panel 与 PostgreSQL 通过 [Compose](panel/compose.yaml) 部署。V1 默认留存原始明细 90 天，小时汇总永久保留。
+## 许可
+
+项目使用 [MIT](LICENSE)。[eBPF 探针](agent/network/bpf/)及其编译对象使用 [GPL-2.0-only](agent/network/bpf/COPYING)。
