@@ -1,4 +1,4 @@
-import { cp, mkdir, rm } from 'node:fs/promises';
+import { cp, mkdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -19,6 +19,18 @@ function runNpm(args, cwd) {
   });
 }
 
+async function ensureWikiHome(file, title) {
+  const target = path.join(projectRoot, 'wiki', file);
+  await mkdir(path.dirname(target), { recursive: true });
+  try {
+    await writeFile(target, `---\nlayout: home\nhero:\n  text: ${title}\n---\n`, { flag: 'wx' });
+  } catch (error) {
+    if (error.code !== 'EEXIST') throw error;
+  }
+}
+
+await ensureWikiHome('index.md', '知识库');
+await ensureWikiHome('en/index.md', 'Wiki');
 await runNpm(['run', 'build'], path.join(projectRoot, 'wiki'));
 await rm(bundledWikiRoot, { recursive: true, force: true });
 await mkdir(bundledWikiRoot, { recursive: true });

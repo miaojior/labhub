@@ -39,7 +39,11 @@ npm --prefix wiki ci --ignore-scripts --no-audit --no-fund
 node scripts/build-site.mjs
 ```
 
-`dist/icps-agent` 用于第 3 节。Panel 由 Compose 从源码构建。将生成的静态文件放到两个独立的宿主机目录。首次构建会创建空白的中英文 Wiki 入口。
+`dist/icps-agent` 用于第 3 节。Panel 由 Compose 从源码构建。将生成的静态文件放到两个独立的宿主机目录。
+
+[整站构建脚本](../scripts/build-site.mjs) 在首页缺失时创建空白的中英文 Wiki 入口，保留已有首页。脚本将本地 Wiki 构建结果复制到 `web/public/wiki/docs/`，再生成 `web/dist/`。发布公开附件时从干净的 Git 标签构建，避免把本地文章和搜索索引打包。
+
+需要分发 Linux 安装包时，使用 `make release` 调用 [打包脚本](../release.sh)。它从仓库根目录读取构建产物、示例配置、许可文件和部署指南，在 `dist/` 中输出 Agent 和 Panel 的两个压缩包。
 
 ```bash
 (
@@ -239,3 +243,26 @@ npm --prefix web run lint
 npm --prefix web test -- --no-file-parallelism --testTimeout 20000
 node scripts/build-site.mjs
 ```
+
+### 家目录监听日志
+
+使用默认 INFO 级别可在 systemd 日志中追踪每轮扫描。保留时间取决于主机的 journald 配置。按进程及 `round` 对照，Agent 重启后轮次从 1 开始。
+
+```sh
+journalctl -u icps-agent.service --since '24 hours ago' -o short-iso-precise --no-pager | grep -E 'disk: (round |file events lost|incomplete inotify|scan home .*failed|inotify )'
+```
+
+| 日志 | 如何判断 |
+| --- | --- |
+| `file events lost reason=` | 一个窗口首次丢失立即记录 WARN。按此行统计出现丢失的窗口数。后续 `running full calibration` 表示开始处理该告警。 |
+| `round started` | `trigger` 说明本轮调度原因。上一窗口的 `events`、`ignored` 为收到的事件数和其中的监听移除通知数。`pending_peak` 是待处理路径数峰值。 |
+| `scanning home` 和 `scanned home` | 用 `full`、`needs_full`、`watch_deficit` 判断各家目录是否全扫及上轮监听缺口。核对耗时、容量和 `partial_watch`。失败时查 `scan home ... failed`。 |
+| `round finished` | 核对耗时、当前监听数 `watches`、新增 `added`、复用 `reused`、主动移除 `removed`、添加失败 `add_errors`。静止目录再次校准时应以复用为主。`next_loss` 非空表示扫描期间已收到新的丢失告警。 |
+
+| 首次原因 | 窗口计数 | 排查方向 |
+| --- | --- | --- |
+| `kernel_queue_overflow` | `kernel_overflows` | 内核发出的队列溢出标志次数。对照 `ignored`、主动移除数和 `fs.inotify.max_queued_events`。 |
+| `pending_path_limit` | `path_overflows` | 去重后新增路径会超过 65,536 项。检查积压峰值和两轮间隔。 |
+| `malformed_event` | `malformed` | 读取的事件头或事件体不完整。检查同一进程的读取异常。 |
+
+各计数反映 Agent 收到的标志或触发的保护动作，实际遗漏文件数未知。目录监听添加失败请单独查 `incomplete inotify coverage`。Panel 继续合并显示 `file_events_lost`。

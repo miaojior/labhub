@@ -175,6 +175,7 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 			diskConfig := disk.Config{IndexPath: cfg.Disk.IndexPath, SnapshotInterval: cfg.Disk.SnapshotInterval.Value(), DebounceInterval: cfg.Disk.DebounceInterval.Value(),
 				IncrementalInterval: cfg.Disk.IncrementalInterval.Value(), FullInterval: cfg.Disk.FullInterval.Value(),
 				Nice: cfg.Disk.Nice, IOIdle: cfg.Disk.IOIdle, Logf: func(format string, args ...any) { logger.Warn(fmt.Sprintf(format, args...)) },
+				Infof:       func(format string, args ...any) { logger.Info(fmt.Sprintf(format, args...)) },
 				ReportIssue: func(code alert.Code) { alerts.add("disk", code) }}
 			return disk.Run(ctx, diskConfig, diskAccounts, func(rows []disk.Sample) {
 				appendSamples(pending, rows, encodeDisk, func(b *protocol.Batch, d *protocol.DiskSample) { b.Disk = append(b.Disk, d) })

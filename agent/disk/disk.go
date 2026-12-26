@@ -28,6 +28,7 @@ type Config struct {
 	Nice                *int          // Nil uses 19.
 	IOIdle              *bool         // Nil uses the idle I/O class.
 	Logf                func(string, ...any)
+	Infof               func(string, ...any)
 	ReportIssue         func(alert.Code)
 }
 

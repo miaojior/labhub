@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -28,6 +29,22 @@ type watchTarget struct {
 	path string // Relative to the physical home root.
 }
 
+type registration struct {
+	wd         int
+	generation uint64
+}
+
+// Counts since the last drain, including events that arrived during a scan.
+type eventWindow struct {
+	events, ignored, peak                     int
+	kernelOverflows, pathOverflows, malformed int
+	firstLoss                                 string
+}
+
+type watchStats struct {
+	added, reused, removed, addErrors int
+}
+
 type watcher struct {
 	fd    int
 	file  *os.File
@@ -35,13 +52,18 @@ type watcher struct {
 	logf  func(string, ...any)
 	issue func(alert.Code)
 
-	mu       sync.Mutex
-	byTarget map[watchTarget]int
-	byWD     map[int]map[watchTarget]struct{}
-	pending  map[watchTarget]scanMode
-	overflow bool
-	failed   bool
-	ignored  map[string]bool
+	mu      sync.Mutex
+	byHome  map[string]map[string]registration
+	byWD    map[int]map[watchTarget]struct{}
+	pending map[watchTarget]scanMode
+	window  eventWindow
+	round   uint64
+	failed  bool
+	ignored map[string]bool
+
+	// Only the serial scanner advances generations and changes these counts.
+	generation uint64
+	stats      watchStats
 }
 
 const watchMask = unix.IN_ONLYDIR | unix.IN_CREATE | unix.IN_DELETE | unix.IN_MODIFY |
@@ -52,12 +74,12 @@ const maxPendingPaths = 65536
 
 func startWatcher(logf func(string, ...any), issue func(alert.Code), ignored map[string]bool) *watcher {
 	w := &watcher{
-		byTarget: make(map[watchTarget]int),
-		byWD:     make(map[int]map[watchTarget]struct{}),
-		pending:  make(map[watchTarget]scanMode),
-		logf:     logf,
-		issue:    issue,
-		ignored:  ignored,
+		byHome:  make(map[string]map[string]registration),
+		byWD:    make(map[int]map[watchTarget]struct{}),
+		pending: make(map[watchTarget]scanMode),
+		logf:    logf,
+		issue:   issue,
+		ignored: ignored,
 	}
 	fd, err := unix.InotifyInit1(unix.IN_CLOEXEC | unix.IN_NONBLOCK)
 	if err != nil {
@@ -86,71 +108,97 @@ func (w *watcher) add(target watchTarget, dirFD int) error {
 	if w.failed {
 		return nil // The scheduler already knows to use full scans.
 	}
-	// Use the open directory to avoid following a replacement symlink.
+	// Revalidate through the open directory. The same inode returns the same
+	// descriptor, even when reached under a different name after a rename.
 	wd, err := unix.InotifyAddWatch(w.fd, "/proc/self/fd/"+strconv.Itoa(dirFD), watchMask)
 	if err != nil {
+		w.stats.addErrors++
 		return err
 	}
-	if old, exists := w.byTarget[target]; exists {
-		if old == wd {
-			return nil
-		}
-		w.remove(target)
+	paths := w.byHome[target.home]
+	if paths == nil {
+		paths = make(map[string]registration)
+		w.byHome[target.home] = paths
+	}
+	if old, exists := paths[target.path]; exists && old.wd != wd {
+		w.remove(target, old.wd)
 	}
 	if w.byWD[wd] == nil {
 		w.byWD[wd] = make(map[watchTarget]struct{})
+		w.stats.added++
+	} else {
+		w.stats.reused++
 	}
 	w.byWD[wd][target] = struct{}{}
-	w.byTarget[target] = wd
+	paths[target.path] = registration{wd, w.generation}
 	return nil
 }
 
-// remove requires the watcher lock.
-func (w *watcher) remove(target watchTarget) {
-	wd, exists := w.byTarget[target]
-	if !exists {
-		return
-	}
-	delete(w.byTarget, target)
+// remove requires the watcher lock. An inode may have other live aliases.
+func (w *watcher) remove(target watchTarget, wd int) {
+	delete(w.byHome[target.home], target.path)
 	delete(w.byWD[wd], target)
 	if len(w.byWD[wd]) == 0 {
 		delete(w.byWD, wd)
-		_, _ = unix.InotifyRmWatch(w.fd, uint32(wd))
+		if _, err := unix.InotifyRmWatch(w.fd, uint32(wd)); err == nil {
+			w.stats.removed++
+		}
+	}
+}
+
+// The scanner is the sole writer adding paths. Between batches the reader
+// may delete entries on IN_IGNORED, so never retain a descriptor across unlock.
+func (w *watcher) prune(home string, stale func(string, registration) bool) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	paths := w.byHome[home]
+	visited := 0
+	for path, reg := range paths {
+		if stale(path, reg) {
+			w.remove(watchTarget{home, path}, reg.wd)
+		}
+		visited++
+		if visited%256 == 0 {
+			w.mu.Unlock()
+			runtime.Gosched()
+			w.mu.Lock()
+		}
+	}
+	if len(paths) == 0 {
+		delete(w.byHome, home)
 	}
 }
 
 func (w *watcher) discardHome(home string) {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	for target := range w.byTarget {
-		if target.home == home {
-			w.remove(target)
-		}
-	}
+	w.prune(home, func(string, registration) bool { return true })
 }
 
 func (w *watcher) discardPath(home, path string) {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	for target := range w.byTarget {
-		if target.home == home && (target.path == path || strings.HasPrefix(target.path, path+"/")) {
-			w.remove(target)
-		}
-	}
+	prefix := path + "/"
+	w.prune(home, func(candidate string, _ registration) bool {
+		return candidate == path || strings.HasPrefix(candidate, prefix)
+	})
 }
 
-func (w *watcher) drain() (map[watchTarget]scanMode, bool) {
+func (w *watcher) drain() (map[watchTarget]scanMode, eventWindow) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	paths, overflow := w.pending, w.overflow
-	w.pending, w.overflow = make(map[watchTarget]scanMode), false
-	return paths, overflow
+	w.round++
+	paths, window := w.pending, w.window
+	w.pending, w.window = make(map[watchTarget]scanMode), eventWindow{}
+	return paths, window
 }
 
 func (w *watcher) unavailable() bool {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	return w.failed
+}
+
+func (w *watcher) state() (watches, pending int, loss string) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return len(w.byWD), len(w.pending), w.window.firstLoss
 }
 
 func (w *watcher) readEvents() {
@@ -161,36 +209,58 @@ func (w *watcher) readEvents() {
 		if err != nil {
 			if !errors.Is(err, os.ErrClosed) {
 				w.mu.Lock()
-				w.failed, w.overflow = true, true
+				w.failed = true
 				w.mu.Unlock()
 				w.reportIssue(alert.InotifyUnavailable)
 				w.logf("disk: inotify stopped, hourly scans will cover home directories: %v", err)
 			}
 			return
 		}
-		w.mu.Lock()
-		for data := buf[:n]; len(data) >= unix.SizeofInotifyEvent; {
-			wd := int(int32(binary.NativeEndian.Uint32(data[0:4])))
-			mask := binary.NativeEndian.Uint32(data[4:8])
-			end := unix.SizeofInotifyEvent + int(binary.NativeEndian.Uint32(data[12:16]))
-			if end > len(data) {
-				w.eventsLost()
-				break
-			}
-			name := data[unix.SizeofInotifyEvent:end]
-			if zero := bytes.IndexByte(name, 0); zero >= 0 {
-				name = name[:zero]
-			}
-			w.record(wd, mask, string(name))
-			data = data[end:]
+		w.consume(buf[:n])
+	}
+}
+
+func (w *watcher) consume(data []byte) {
+	w.mu.Lock()
+	before := w.window
+	for len(data) > 0 {
+		if len(data) < unix.SizeofInotifyEvent {
+			w.window.malformed++
+			w.eventsLost("malformed_event")
+			break
 		}
-		w.mu.Unlock()
+		size := binary.NativeEndian.Uint32(data[12:16])
+		if size > uint32(len(data)-unix.SizeofInotifyEvent) {
+			w.window.malformed++
+			w.eventsLost("malformed_event")
+			break
+		}
+		wd := int(int32(binary.NativeEndian.Uint32(data[0:4])))
+		mask := binary.NativeEndian.Uint32(data[4:8])
+		end := unix.SizeofInotifyEvent + int(size)
+		name := data[unix.SizeofInotifyEvent:end]
+		if zero := bytes.IndexByte(name, 0); zero >= 0 {
+			name = name[:zero]
+		}
+		w.record(wd, mask, string(name))
+		data = data[end:]
+	}
+	after, watches, removed, round := w.window, len(w.byWD), w.stats.removed, w.round
+	w.mu.Unlock()
+
+	// Limit warning volume during bursts and keep journal I/O out of the lock.
+	if before.firstLoss == "" && after.firstLoss != "" {
+		w.logf("disk: file events lost reason=%s round=%d watches=%d pending_peak=%d pending_limit=%d events=%d ignored=%d removed_total=%d",
+			after.firstLoss, round, watches, after.peak, maxPendingPaths, after.events, after.ignored, removed)
 	}
 }
 
 func (w *watcher) record(wd int, mask uint32, name string) {
-	if mask&unix.IN_Q_OVERFLOW != 0 || len(w.pending) >= maxPendingPaths {
-		w.eventsLost()
+	w.window.events++
+	if mask&unix.IN_Q_OVERFLOW != 0 {
+		w.window.kernelOverflows++
+		w.eventsLost("kernel_queue_overflow")
+		return
 	}
 	mode := changedEntry
 	if mask&(unix.IN_IGNORED|unix.IN_UNMOUNT) != 0 || mask&unix.IN_ISDIR != 0 && mask&(unix.IN_MOVED_TO|unix.IN_CREATE) != 0 {
@@ -198,9 +268,9 @@ func (w *watcher) record(wd int, mask uint32, name string) {
 	}
 	for registered := range w.byWD[wd] {
 		if mask&unix.IN_IGNORED != 0 {
-			delete(w.byTarget, registered)
+			delete(w.byHome[registered.home], registered.path)
 		}
-		if w.overflow {
+		if w.window.firstLoss != "" {
 			continue
 		}
 		target := registered
@@ -211,22 +281,29 @@ func (w *watcher) record(wd int, mask uint32, name string) {
 			continue
 		}
 		previous, exists := w.pending[target]
+		if !exists && len(w.pending) >= maxPendingPaths {
+			w.window.pathOverflows++
+			w.eventsLost("pending_path_limit")
+			continue
+		}
 		if !exists || mode > previous {
 			w.pending[target] = mode
+			w.window.peak = max(w.window.peak, len(w.pending))
 		}
 	}
 	if mask&unix.IN_IGNORED != 0 {
+		w.window.ignored++
 		delete(w.byWD, wd)
 	}
 }
 
 // eventsLost requires the watcher lock.
-func (w *watcher) eventsLost() {
-	if !w.overflow {
+func (w *watcher) eventsLost(reason string) {
+	if w.window.firstLoss == "" {
+		w.window.firstLoss = reason
 		w.reportIssue(alert.FileEventsLost)
+		clear(w.pending)
 	}
-	w.overflow = true
-	clear(w.pending)
 }
 
 func (w *watcher) reportIssue(code alert.Code) {

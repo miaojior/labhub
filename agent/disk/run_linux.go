@@ -43,6 +43,9 @@ func (cfg *Config) defaults() error {
 	if cfg.Logf == nil {
 		cfg.Logf = log.Printf
 	}
+	if cfg.Infof == nil {
+		cfg.Infof = cfg.Logf
+	}
 	return nil
 }
 
@@ -123,24 +126,38 @@ func (c *collector) scanLoop() {
 	defer incremental.Stop()
 	full := time.NewTicker(c.cfg.FullInterval)
 	defer full.Stop()
-	c.reloadAccounts()
-	c.scan(nil, true)
+	c.runRound("startup")
 	for c.ctx.Err() == nil {
 		select {
 		case <-c.ctx.Done():
 			return
 		case <-incremental.C:
-			c.reloadAccounts()
-			paths, overflow := c.watcher.drain()
-			if overflow {
-				c.cfg.Logf("disk: file events lost, running full calibration")
-			}
-			c.scan(paths, overflow || c.watcher.unavailable())
+			c.runRound("incremental")
 		case <-full.C:
-			c.reloadAccounts()
-			c.scan(nil, true)
+			c.runRound("scheduled")
 		}
 	}
+}
+
+func (c *collector) runRound(trigger string) {
+	started := time.Now()
+	before := c.watcher.stats
+	c.reloadAccounts()
+	paths, window := c.watcher.drain()
+	if window.firstLoss != "" {
+		trigger = window.firstLoss
+		c.cfg.Logf("disk: file events lost, running full calibration round=%d reason=%s", c.watcher.round, trigger)
+	} else if c.watcher.unavailable() {
+		trigger = "watcher_unavailable"
+	}
+	c.cfg.Infof("disk: round started round=%d trigger=%s pending=%d pending_peak=%d events=%d ignored=%d kernel_overflows=%d path_overflows=%d malformed=%d",
+		c.watcher.round, trigger, len(paths), window.peak, window.events, window.ignored, window.kernelOverflows, window.pathOverflows, window.malformed)
+	c.scan(paths, trigger != "incremental")
+	after := c.watcher.stats
+	watches, pending, loss := c.watcher.state()
+	c.cfg.Infof("disk: round finished round=%d duration=%s watches=%d added=%d reused=%d removed=%d add_errors=%d pending=%d next_loss=%q cancelled=%t",
+		c.watcher.round, time.Since(started), watches, after.added-before.added, after.reused-before.reused,
+		after.removed-before.removed, after.addErrors-before.addErrors, pending, loss, c.ctx.Err() != nil)
 }
 
 func (c *collector) reloadAccounts() {
@@ -211,14 +228,14 @@ func (c *collector) scan(paths map[watchTarget]scanMode, full bool) {
 			return
 		}
 		started := time.Now()
-		c.cfg.Logf("disk: scanning home %q full=%t changes=%d", root, rebuild, len(changed))
+		before := c.watcher.stats
+		c.cfg.Infof("disk: scanning home %q full=%t changes=%d round=%d needs_full=%t watch_deficit=%t", root, rebuild, len(changed), c.watcher.round, home.needsFull, home.watchDeficit)
 		total, deficit, err := c.scanHome(root, changed, rebuild)
 		if err != nil {
 			home.needsFull = true
-			c.watcher.discardHome(root)
 			if c.ctx.Err() == nil {
 				c.cfg.reportIssue(alert.HomeScanFailed)
-				c.cfg.Logf("disk: scan home %q failed: %v", root, err)
+				c.cfg.Logf("disk: scan home %q failed: %v round=%d duration=%s", root, err, c.watcher.round, time.Since(started))
 			}
 			continue
 		}
@@ -231,7 +248,10 @@ func (c *collector) scan(paths map[watchTarget]scanMode, full bool) {
 			}
 		}
 		c.emit(samples)
-		c.cfg.Logf("disk: scanned home %q bytes=%d duration=%s partial_watch=%t", root, total, time.Since(started), deficit)
+		after := c.watcher.stats
+		c.cfg.Infof("disk: scanned home %q bytes=%d duration=%s partial_watch=%t round=%d added=%d reused=%d removed=%d add_errors=%d",
+			root, total, time.Since(started), deficit, c.watcher.round, after.added-before.added,
+			after.reused-before.reused, after.removed-before.removed, after.addErrors-before.addErrors)
 	}
 }
 
@@ -255,7 +275,9 @@ func (c *collector) scanHome(root string, paths []string, full bool) (int64, boo
 	}
 	defer tx.Rollback()
 	if full {
-		c.watcher.discardHome(root)
+		// Mark live registrations as we traverse, without tearing down the
+		// existing watches or opening a blind spot during calibration.
+		c.watcher.generation++
 		if err := tx.startRescan(root); err != nil {
 			return 0, false, err
 		}
@@ -315,8 +337,13 @@ func (c *collector) scanHome(root string, paths []string, full bool) (int64, boo
 	if err := tx.Commit(); err != nil {
 		return 0, false, err
 	}
+	if full {
+		c.watcher.prune(root, func(_ string, reg registration) bool {
+			return reg.generation != c.watcher.generation
+		})
+	}
 	if s.watchError != nil {
-		c.cfg.Logf("disk: incomplete inotify coverage for %q: %v", root, s.watchError)
+		c.cfg.Logf("disk: incomplete inotify coverage for %q: %v round=%d", root, s.watchError, c.watcher.round)
 	}
 	return total, s.watchError != nil, nil
 }

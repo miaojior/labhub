@@ -47,7 +47,7 @@ function setupMockApi(options?: {
 
     if (url === '/labhub-config.json') {
       if (options?.failConfiguration) return new Response('Not found', { status: 404 });
-      return jsonResponse({ groupName: options?.groupName ?? 'ICPS' });
+      return jsonResponse({ groupName: options?.groupName ?? 'Example' });
     }
 
     if (url.startsWith('/api/v1/servers')) {
@@ -432,8 +432,8 @@ describe('WebUI i18n (zh-CN / en-US)', () => {
     renderAt('/overview');
 
     expect(await screen.findByRole('heading', { name: '集群总览' })).toBeInTheDocument();
-    expect(screen.getByText('ICPS 信息中心')).toBeInTheDocument();
-    expect(document.title).toBe('集群总览 - ICPS 信息中心');
+    expect(screen.getByText('Example 信息中心')).toBeInTheDocument();
+    expect(document.title).toBe('集群总览 - Example 信息中心');
   });
 
   it('switches between Server Status and the embedded Wiki without leaving LabHub', async () => {
@@ -443,19 +443,19 @@ describe('WebUI i18n (zh-CN / en-US)', () => {
 
     await user.click(screen.getByRole('button', { name: '知识库' }));
     expect(screen.getByTestId('location-probe')).toHaveTextContent('/wiki/');
-    expect(screen.getByTitle('ICPS 知识库')).toHaveAttribute('src', '/wiki/docs/');
-    expect(document.title).toBe('课题组知识库 - ICPS 信息中心');
+    expect(screen.getByTitle('Example 知识库')).toHaveAttribute('src', '/wiki/docs/');
+    expect(document.title).toBe('课题组知识库 - Example 信息中心');
 
     await user.click(screen.getByRole('button', { name: '服务器状态' }));
     expect(screen.getByTestId('location-probe')).toHaveTextContent('/overview');
     expect(await screen.findByRole('heading', { name: '集群总览' })).toBeInTheDocument();
   });
 
-  it('uses ICPS when the editable group name is invalid', () => {
-    expect(normalizeGroupName('  ')).toBe('ICPS');
-    expect(normalizeGroupName(123)).toBe('ICPS');
-    expect(normalizeGroupName('A'.repeat(41))).toBe('ICPS');
-    expect(normalizeGroupName('  ICPS  ')).toBe('ICPS');
+  it('uses Example when the editable group name is invalid', () => {
+    expect(normalizeGroupName('  ')).toBe('Example');
+    expect(normalizeGroupName(123)).toBe('Example');
+    expect(normalizeGroupName('A'.repeat(41))).toBe('Example');
+    expect(normalizeGroupName('  Vision  ')).toBe('Vision');
   });
 
   afterEach(() => {
@@ -537,7 +537,7 @@ describe('WebUI i18n (zh-CN / en-US)', () => {
       expect(screen.getByRole('heading', { name: '网络流量使用' })).toBeInTheDocument();
     });
     expect(document.documentElement.lang).toBe('zh-CN');
-    expect(document.title).toBe('网络流量使用 - ICPS 信息中心');
+    expect(document.title).toBe('网络流量使用 - Example 信息中心');
 
     // Edit start time draft (leave an in-progress invalid draft to verify it is preserved on switch!)
     const startInput = screen.getByLabelText('开始时间（北京时间）') as HTMLInputElement;
@@ -567,7 +567,7 @@ describe('WebUI i18n (zh-CN / en-US)', () => {
       expect(screen.getByRole('heading', { name: 'Network Traffic Usage' })).toBeInTheDocument();
     });
     expect(document.documentElement.lang).toBe('en-US');
-    expect(document.title).toBe('Network Traffic Usage - ICPS LabHub');
+    expect(document.title).toBe('Network Traffic Usage - Example LabHub');
     expect(window.localStorage.getItem(LOCALE_STORAGE_KEY)).toBe('en-US');
 
     // Route, URL params, edited draft text, validation error (re-localized!), and page 2 row preserved

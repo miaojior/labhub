@@ -6,7 +6,7 @@ import { type MessageKey, zhCNMessages } from './zhCN';
 export type Locale = 'zh-CN' | 'en-US';
 export type { MessageKey };
 
-export const DEFAULT_GROUP_NAME = 'ICPS';
+export const DEFAULT_GROUP_NAME = 'Example';
 export const DEFAULT_LOCALE: Locale = 'zh-CN';
 export const LOCALE_STORAGE_KEY = 'icps.webui.locale';
 export const LOCALE_MESSAGE_TYPE = 'labhub-locale-change';

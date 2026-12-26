@@ -31,7 +31,7 @@ function setupMockApi() {
   return vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
     const url = typeof input === 'string' ? input : input.toString();
     if (url === '/labhub-config.json') {
-      return jsonResponse({ groupName: 'ICPS' });
+      return jsonResponse({ groupName: 'Example' });
     }
     if (url.startsWith('/api/v1/servers')) {
       return jsonResponse({
@@ -103,7 +103,7 @@ describe('LabHub light/dark theme integration', () => {
     const fetchSpy = setupMockApi();
 
     renderAt('/wiki/');
-    expect(await screen.findByTitle('ICPS 知识库')).toHaveAttribute('src', '/wiki/docs/');
+    expect(await screen.findByTitle('Example 知识库')).toHaveAttribute('src', '/wiki/docs/');
     expect(document.documentElement.classList.contains('dark')).toBe(true);
     expect(fetchSpy.mock.calls.some(([url]) => String(url).startsWith('/api/v1/'))).toBe(false);
   });
@@ -113,19 +113,19 @@ describe('LabHub light/dark theme integration', () => {
     setupMockApi();
 
     renderAt('/wiki/');
-    expect(await screen.findByTitle('ICPS 知识库')).toHaveAttribute('src', '/wiki/docs/');
+    expect(await screen.findByTitle('Example 知识库')).toHaveAttribute('src', '/wiki/docs/');
 
     const switcher = screen.getByTestId('language-switcher');
     await user.click(within(switcher).getByText('English'));
 
     await waitFor(() => {
-      expect(screen.getByTitle('ICPS Wiki')).toHaveAttribute('src', '/wiki/docs/en/');
+      expect(screen.getByTitle('Example Wiki')).toHaveAttribute('src', '/wiki/docs/en/');
     });
     expect(window.localStorage.getItem(LOCALE_STORAGE_KEY)).toBe('en-US');
 
     await user.click(within(switcher).getByText('简体中文'));
     await waitFor(() => {
-      expect(screen.getByTitle('ICPS 知识库')).toHaveAttribute('src', '/wiki/docs/');
+      expect(screen.getByTitle('Example 知识库')).toHaveAttribute('src', '/wiki/docs/');
     });
   });
 
@@ -134,6 +134,6 @@ describe('LabHub light/dark theme integration', () => {
     setupMockApi();
 
     renderAt('/wiki/');
-    expect(await screen.findByTitle('ICPS Wiki')).toHaveAttribute('src', '/wiki/docs/en/');
+    expect(await screen.findByTitle('Example Wiki')).toHaveAttribute('src', '/wiki/docs/en/');
   });
 });

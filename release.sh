@@ -19,6 +19,10 @@ package() {
     cp "dist/icps-$component" "$staging/"
     cp "$@" "$staging/"
     cp docs/deployment.md "$staging/"
+    cp LICENSE "$staging/licenses/LabHub-LICENSE"
+    if [ "$component" = agent ]; then
+        cp agent/network/bpf/COPYING "$staging/licenses/bpf-GPL-2.0-only"
+    fi
     cp "$go_license" "$staging/licenses/go-LICENSE"
 
     modules=$(go list -deps -f '{{with .Module}}{{if not .Main}}{{.Path}} {{.Dir}}{{end}}{{end}}' "./$component/cmd/$component")
