@@ -24,6 +24,8 @@ import (
 type pendingBatch struct {
 	mu                    sync.Mutex
 	batch                 *protocol.Batch
+	gpu                   gpuWindows
+	gpuThrough            time.Time
 	bytes, dropped, limit int
 }
 
@@ -59,9 +61,31 @@ func (p *pendingBatch) setFilesystems(snapshot *protocol.FilesystemSnapshot) {
 	p.bytes += newSize - oldSize
 }
 
-func (p *pendingBatch) take() (*protocol.Batch, int) {
+func (p *pendingBatch) collectGPU(frames []hardware.GPUFrame) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	for _, f := range frames {
+		// A slow NVML call can finish after its minute has already shipped.
+		if f.Timestamp.Before(p.gpuThrough) {
+			f.Timestamp = time.Now().UTC()
+		}
+		p.gpu.add(f)
+	}
+}
+
+func (p *pendingBatch) take(at time.Time) (*protocol.Batch, int) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.gpuThrough = at.Truncate(time.Minute)
+	for _, frame := range p.gpu.finish(p.gpuThrough) {
+		size := proto.Size(frame) + 6
+		if p.bytes+size > p.limit {
+			p.dropped++
+			continue
+		}
+		p.batch.Gpu = append(p.batch.Gpu, frame)
+		p.bytes += size
+	}
 	batch, dropped := p.batch, p.dropped
 	p.batch = &protocol.Batch{}
 	p.bytes, p.dropped = 0, 0
@@ -92,7 +116,7 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 	identity := &protocol.Identity{Uuid: cfg.UUID, DisplayName: cfg.DisplayName}
 	alerts := &alertBuffer{}
 	alertBudget := min(1024, cfg.MaxBatchBytes/4)
-	pending := &pendingBatch{batch: &protocol.Batch{}, limit: cfg.MaxBatchBytes - alertBudget}
+	pending := &pendingBatch{batch: &protocol.Batch{}, gpu: make(gpuWindows), limit: cfg.MaxBatchBytes - alertBudget}
 	remote := make(chan *protocol.Batch, 1)
 	local := make(chan *protocol.Batch, 1)
 	var workers sync.WaitGroup
@@ -131,17 +155,18 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 	}
 	if cfg.GPU.Enabled {
 		launch("gpu", func() error {
-			return hardware.RunGPU(ctx, hardware.GPUConfig{Interval: cfg.GPU.Interval.Value()}, func(rows []hardware.GPUFrame) {
-				appendSamples(pending, rows, encodeGPU, func(b *protocol.Batch, g *protocol.GPUFrame) { b.Gpu = append(b.Gpu, g) })
-			})
+			return hardware.RunGPU(ctx, hardware.GPUConfig{Interval: cfg.GPU.Interval.Value()}, pending.collectGPU)
 		})
 	}
 	if cfg.CPU.Enabled {
 		launch("cpu_memory", func() error {
 			cpuConfig := hardware.CPUConfig{Interval: cfg.CPU.Interval.Value(), Window: cfg.CPU.Window.Value(), PSSInterval: cfg.CPU.PSSInterval.Value()}
+			windows := make(cpuWindows)
 			return hardware.RunCPU(ctx, cpuConfig, func(host []hardware.CPUHost, processes []hardware.CPUProcess) {
+				users, details := windows.collect(host, processes)
 				appendSamples(pending, host, encodeCPUHost, func(b *protocol.Batch, h *protocol.CPUHost) { b.CpuHosts = append(b.CpuHosts, h) })
-				appendSamples(pending, processes, encodeCPUProcess, func(b *protocol.Batch, p *protocol.CPUProcess) { b.CpuProcesses = append(b.CpuProcesses, p) })
+				appendSamples(pending, users, func(u *protocol.CPUUserMinute) *protocol.CPUUserMinute { return u }, func(b *protocol.Batch, u *protocol.CPUUserMinute) { b.CpuUsers = append(b.CpuUsers, u) })
+				appendSamples(pending, details, encodeCPUProcess, func(b *protocol.Batch, p *protocol.CPUProcess) { b.CpuProcesses = append(b.CpuProcesses, p) })
 			})
 		})
 	}
@@ -194,7 +219,8 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 		case <-ctx.Done():
 			timer.Stop()
 		case t := <-timer.C:
-			batch, dropped := pending.take()
+			batch, dropped := pending.take(t)
+			batch.ProcessWindows = true
 			batch.Identity, batch.SentAtNs = identity, t.UnixNano()
 			accountsMu.RLock()
 			batch.Accounts = accounts

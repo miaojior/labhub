@@ -122,9 +122,11 @@ func (s *Store) updateAccounts(ctx context.Context, tx pgx.Tx, id int64, at, fro
 }
 
 type batchRows struct {
-	programs map[programKey]int64
-	err      error
-	now      time.Time
+	programs                          map[programKey]int64
+	err                               error
+	now                               time.Time
+	compact                           bool
+	deviceMinutes, gpuUsers, cpuUsers [][]any
 }
 
 func (b *batchRows) fail(err error) {
@@ -207,7 +209,7 @@ func (b *batchRows) process(p *protocol.Process) []any {
 
 func (b *batchRows) networkRows(id int64, samples []*protocol.NetworkSample) rowsToCopy {
 	result := rowsToCopy{name: networkTable,
-		columns: "server_id timestamp uid pid ppid gppid exe_id pexe_id gpexe_id family protocol laddr raddr lport rport netns domain send_bytes recv_bytes send_ops recv_ops"}
+		columns: "server_id timestamp uid pid ppid gppid exe_id pexe_id gpexe_id family protocol laddr raddr lport rport netns domain send_bytes recv_bytes send_ops recv_ops bucketed"}
 	for _, n := range samples {
 		if n.Family != 0 && n.Family != 2 && n.Family != 10 || n.IpProtocol > 255 || n.Lport > 65535 || n.Rport > 65535 {
 			b.fail(errors.New("invalid socket metadata"))
@@ -216,7 +218,7 @@ func (b *batchRows) networkRows(id int64, samples []*protocol.NetworkSample) row
 			id, b.ts(n.TimeNs), int64(n.Uid), nullable(n.Pid), nullable(n.Ppid), nullable(n.Gppid),
 			nullable(b.programs[program(n.Program)]), nullable(b.programs[program(n.Parent)]), nullable(b.programs[program(n.Grandparent)]),
 			int16(n.Family), int16(n.IpProtocol), b.ip(n.Laddr), b.ip(n.Raddr), int32(n.Lport), int32(n.Rport), b.count(n.Netns), nullable(n.Domain),
-			b.count(n.SendBytes), b.count(n.RecvBytes), b.count(n.SendOps), b.count(n.RecvOps),
+			b.count(n.SendBytes), b.count(n.RecvBytes), b.count(n.SendOps), b.count(n.RecvOps), b.compact,
 		})
 	}
 	return result
@@ -225,6 +227,10 @@ func (b *batchRows) networkRows(id int64, samples []*protocol.NetworkSample) row
 func (b *batchRows) gpuRows(ctx context.Context, tx pgx.Tx, id int64, frames []*protocol.GPUFrame) (rowsToCopy, rowsToCopy) {
 	devices := rowsToCopy{name: deviceTable, columns: "server_id timestamp gpu_id gpu_index observed_seconds memory_used gpu_utilization memory_utilization encoder_utilization decoder_utilization process_count"}
 	processes := rowsToCopy{name: gpuProcTable, columns: "server_id timestamp gpu_id uid pid process_start_time exe_id memory_used sm_utilization memory_utilization encoder_utilization decoder_utilization"}
+	if b.compact {
+		devices.columns += " bucketed sampled_at memory_sampled_at last_memory_used"
+		processes.columns += " bucketed present_at_end last_memory_used"
+	}
 	deviceIDs := make(map[string]int64)
 	frameKeys := make(map[struct {
 		uuid string
@@ -235,7 +241,7 @@ func (b *batchRows) gpuRows(ctx context.Context, tx pgx.Tx, id int64, frames []*
 			uuid string
 			ns   int64
 		}{f.Uuid, f.TimeNs / 1000}
-		if f.Uuid == "" || f.Index < 0 || frameKeys[key] || (f.ProcessCount != nil && *f.ProcessCount < int32(len(f.Processes))) {
+		if f.Uuid == "" || f.Index < 0 || frameKeys[key] || b.compact != (f.Minute != nil) {
 			b.fail(errors.New("invalid or repeated GPU frame"))
 			break
 		}
@@ -253,19 +259,31 @@ func (b *batchRows) gpuRows(ctx context.Context, tx pgx.Tx, id int64, frames []*
 			deviceIDs[f.Uuid] = gpuID
 		}
 		timestamp := b.ts(f.TimeNs)
-		devices.rows = append(devices.rows, []any{id, timestamp, gpuID, f.Index, b.duration(f.ObservedSeconds, false), b.optionalCount(f.MemoryUsed),
-			b.utilization(f.GpuUtilization), b.utilization(f.MemoryUtilization), b.utilization(f.EncoderUtilization), b.utilization(f.DecoderUtilization), f.ProcessCount})
+		device := []any{id, timestamp, gpuID, f.Index, b.duration(f.ObservedSeconds, false), b.optionalCount(f.MemoryUsed),
+			b.utilization(f.GpuUtilization), b.utilization(f.MemoryUtilization), b.utilization(f.EncoderUtilization), b.utilization(f.DecoderUtilization), f.ProcessCount}
+		if b.compact {
+			device = append(device, b.gpuMinute(id, gpuID, timestamp, f)...)
+		}
+		devices.rows = append(devices.rows, device)
 		pids := make(map[int32]bool)
 		for _, p := range f.Processes {
-			if pids[p.Process.GetPid()] {
-				b.fail(errors.New("duplicate PID within GPU sample"))
-				break
+			if !b.compact || p.PresentAtEnd {
+				if pids[p.Process.GetPid()] {
+					b.fail(errors.New("duplicate PID within GPU sample"))
+					break
+				}
+				pids[p.Process.GetPid()] = true
 			}
-			pids[p.Process.GetPid()] = true
 			row := append([]any{id, timestamp, gpuID}, b.process(p.Process)...)
 			row = append(row, b.optionalCount(p.MemoryUsed), b.utilization(p.SmUtilization), b.utilization(p.MemoryUtilization),
 				b.utilization(p.EncoderUtilization), b.utilization(p.DecoderUtilization))
+			if b.compact {
+				row = append(row, true, p.PresentAtEnd, b.optionalCount(p.LastMemoryUsed))
+			}
 			processes.rows = append(processes.rows, row)
+		}
+		if f.ProcessCount != nil && *f.ProcessCount < int32(len(pids)) {
+			b.fail(errors.New("invalid GPU process count"))
 		}
 	}
 	return devices, processes
@@ -274,6 +292,9 @@ func (b *batchRows) gpuRows(ctx context.Context, tx pgx.Tx, id int64, frames []*
 func (b *batchRows) cpuRows(id int64, hosts []*protocol.CPUHost, procs []*protocol.CPUProcess) (rowsToCopy, rowsToCopy) {
 	host := rowsToCopy{name: cpuHostTable, columns: "server_id timestamp observed_seconds cpu_count cpu_user cpu_system cpu_nice cpu_idle cpu_iowait cpu_irq cpu_softirq cpu_steal memory_sample_time memory_observed_seconds memory_total memory_available memory_free memory_cached memory_buffers swap_total swap_free cpu_window_end"}
 	process := rowsToCopy{name: cpuProcTable, columns: "server_id timestamp uid pid process_start_time exe_id observed_seconds cpu_user cpu_system thread_count_max memory_sample_time memory_observed_seconds memory_pss swap_pss"}
+	if b.compact {
+		process.columns += " bucketed"
+	}
 	for _, h := range hosts {
 		row := []any{id, b.ts(h.TimeNs), b.duration(h.ObservedSeconds, true), nullable(h.CpuCount)}
 		if c := h.Cpu; c != nil {
@@ -309,6 +330,12 @@ func (b *batchRows) cpuRows(id int64, hosts []*protocol.CPUHost, procs []*protoc
 		} else {
 			row = append(row, make([]any, 4)...)
 		}
+		if b.compact {
+			if p.TimeNs%int64(5*time.Minute) != 0 {
+				b.fail(errors.New("unaligned process window"))
+			}
+			row = append(row, true)
+		}
 		process.rows = append(process.rows, row)
 	}
 	return host, process
@@ -330,7 +357,7 @@ func (r rowsToCopy) stage(ctx context.Context, tx pgx.Tx) (string, error) {
 		return "(SELECT " + strings.Join(cols(r.columns), ",") + " FROM " + r.name + " WHERE false)", nil
 	}
 	staged := "ingest_" + r.name
-	if _, err := tx.Exec(ctx, "CREATE TEMP TABLE "+staged+" (LIKE "+r.name+") ON COMMIT DROP"); err != nil {
+	if _, err := tx.Exec(ctx, "CREATE TEMP TABLE "+staged+" (LIKE "+r.name+" INCLUDING DEFAULTS) ON COMMIT DROP"); err != nil {
 		return "", err
 	}
 	columns := cols(r.columns)
@@ -377,6 +404,9 @@ func (s *Store) batchDates(batch *protocol.Batch, at, now time.Time) (map[string
 	for _, row := range batch.CpuProcesses {
 		mark(cpuProcTable, row.TimeNs)
 	}
+	for _, row := range batch.CpuUsers {
+		mark(cpuProcTable, row.TimeNs)
+	}
 	for _, row := range batch.Disk {
 		mark(diskTable, row.TimeNs)
 	}
@@ -413,7 +443,10 @@ func (s *Store) Report(ctx context.Context, batch *protocol.Batch, now time.Time
 		if err != nil {
 			return err
 		}
-		data := batchRows{programs: programs, now: now}
+		data := batchRows{programs: programs, now: now, compact: batch.ProcessWindows}
+		for _, u := range batch.CpuUsers {
+			data.cpuMinute(id, u)
+		}
 		network := data.networkRows(id, batch.Network)
 		devices, gpuProcs := data.gpuRows(ctx, tx, id, batch.Gpu)
 		host, cpuProcs := data.cpuRows(id, batch.CpuHosts, batch.CpuProcesses)
@@ -427,6 +460,14 @@ func (s *Store) Report(ctx context.Context, batch *protocol.Batch, now time.Time
 		}
 		staged := make(map[string]string)
 		for _, table := range tables {
+			if data.compact && (table.name == deviceTable || table.name == gpuProcTable || table.name == cpuProcTable) {
+				if len(table.rows) > 0 {
+					if _, err := tx.CopyFrom(ctx, pgx.Identifier{table.name}, cols(table.columns), pgx.CopyFromRows(table.rows)); err != nil {
+						return fmt.Errorf("store %s windows: %w", table.name, err)
+					}
+				}
+				continue
+			}
 			source, err := table.stage(ctx, tx)
 			if err != nil {
 				return fmt.Errorf("stage %s: %w", table.name, err)
@@ -435,11 +476,17 @@ func (s *Store) Report(ctx context.Context, batch *protocol.Batch, now time.Time
 		}
 		active := []bool{len(network.rows) > 0, len(devices.rows) > 0, len(gpuProcs.rows) > 0, len(host.rows) > 0, len(cpuProcs.rows) > 0, len(disk.rows) > 0}
 		for i, a := range aggregates {
+			if data.compact && a.minuteTable != "" {
+				continue
+			}
 			if active[i] {
 				if err := a.update(ctx, tx, staged, s.config.Timezone); err != nil {
 					return err
 				}
 			}
+		}
+		if err := data.writeMinutes(ctx, tx, s.location); err != nil {
+			return err
 		}
 		if err := storeFilesystems(ctx, tx, id, batch.Filesystems, now); err != nil {
 			return err

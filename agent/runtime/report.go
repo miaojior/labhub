@@ -50,6 +50,9 @@ func reportBatches(ctx context.Context, cfg config.Config, identity *protocol.Id
 		if err == nil && response.GetServerId() <= 0 {
 			err = errors.New("Panel returned no server ID")
 		}
+		if err == nil && !response.GetAcceptsProcessWindows() {
+			err = errors.New("upgrade Panel before reporting windowed samples")
+		}
 		registered = err == nil
 		return err
 	}
@@ -82,7 +85,7 @@ func reportBatches(ctx context.Context, cfg config.Config, identity *protocol.Id
 				if receipt.GetAlertsAccepted() {
 					alerts.acknowledge(batch.Alerts)
 				}
-				logger.Debug("batch reported", "sent_at_ns", batch.SentAtNs, "network", len(batch.Network), "gpu_frames", len(batch.Gpu), "cpu_hosts", len(batch.CpuHosts), "cpu_processes", len(batch.CpuProcesses), "disk", len(batch.Disk), "filesystem_mounts", len(batch.GetFilesystems().GetMounts()))
+				logger.Debug("batch reported", "sent_at_ns", batch.SentAtNs, "network", len(batch.Network), "gpu_minutes", len(batch.Gpu), "cpu_hosts", len(batch.CpuHosts), "cpu_users", len(batch.CpuUsers), "cpu_processes", len(batch.CpuProcesses), "disk", len(batch.Disk), "filesystem_mounts", len(batch.GetFilesystems().GetMounts()))
 			}
 		}
 	}

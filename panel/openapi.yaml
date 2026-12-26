@@ -198,6 +198,7 @@ paths:
     get:
       operationId: listConnections
       summary: Read retained socket details, optionally matching a remote IP
+      description: The timestamp identifies the start of the connection window (one minute by default). Counters sum matching socket and process attributes. Legacy rows may use shorter windows until compacted.
       parameters:
         - $ref: '#/components/parameters/preset'
         - $ref: '#/components/parameters/start'
@@ -334,6 +335,7 @@ paths:
     get:
       operationId: listGPUProcesses
       summary: Read retained process GPU samples
+      description: Windowed rows use the minute start and per-process time-weighted means over valid observations. Occupants in the overview use the last frame. Legacy rows may contain individual samples until compacted.
       parameters:
         - $ref: '#/components/parameters/preset'
         - $ref: '#/components/parameters/start'
@@ -433,6 +435,7 @@ paths:
     get:
       operationId: listCPUProcesses
       summary: Read process CPU windows and available memory sample fields
+      description: Windowed rows use the five-minute start, summed CPU deltas, maximum thread count and time-weighted PSS and SwapPSS. Memory sample time is the last observation in the window. Legacy rows may use shorter windows until compacted.
       parameters:
         - $ref: '#/components/parameters/preset'
         - $ref: '#/components/parameters/start'

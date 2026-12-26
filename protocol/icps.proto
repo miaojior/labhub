@@ -15,6 +15,7 @@ message Identity {
 
 message Registration {
   int64 server_id = 1;
+  bool accepts_process_windows = 2;
 }
 
 message Receipt {
@@ -70,6 +71,42 @@ message GPUProcess {
   optional uint32 memory_utilization = 4;
   optional uint32 encoder_utilization = 5;
   optional uint32 decoder_utilization = 6;
+  bool present_at_end = 7;
+  optional uint64 last_memory_used = 8;
+}
+
+message WeightedMetric {
+  double integral = 1;
+  double seconds = 2;
+}
+
+message GPUUserMinute {
+  uint32 uid = 1;
+  double occupied_seconds = 2;
+  double memory_equivalent_seconds = 3;
+  double core_equivalent_seconds = 4;
+  double bandwidth_equivalent_seconds = 5;
+  double core_observed_seconds = 6;
+  double bandwidth_observed_seconds = 7;
+  double memory_integral = 8;
+  uint64 memory_max = 9;
+  optional double encoder_integral = 10;
+  optional double decoder_integral = 11;
+}
+
+message GPUMinute {
+  int64 sampled_at_ns = 1;
+  int64 memory_sampled_at_ns = 2;
+  optional uint64 last_memory_used = 3;
+  optional uint64 memory_max = 4;
+  double occupied_seconds = 5;
+  double idle_seconds = 6;
+  WeightedMetric core = 7;
+  WeightedMetric bandwidth = 8;
+  WeightedMetric memory = 9;
+  WeightedMetric encoder = 10;
+  WeightedMetric decoder = 11;
+  repeated GPUUserMinute users = 12;
 }
 
 message GPUFrame {
@@ -86,6 +123,7 @@ message GPUFrame {
   optional uint32 decoder_utilization = 11;
   optional int32 process_count = 12;
   repeated GPUProcess processes = 13;
+  GPUMinute minute = 14;
 }
 
 message CPUTicks {
@@ -137,6 +175,14 @@ message CPUProcess {
   ProcessMemory memory = 7;
 }
 
+message CPUUserMinute {
+  int64 time_ns = 1;
+  uint32 uid = 2;
+  optional uint64 cpu_user = 3;
+  optional uint64 cpu_system = 4;
+  ProcessMemory memory = 5;
+}
+
 message DiskSample {
   int64 time_ns = 1;
   uint32 uid = 2;
@@ -177,4 +223,6 @@ message Batch {
   repeated DiskSample disk = 8;
   FilesystemSnapshot filesystems = 9;
   repeated AgentAlert alerts = 10;
+  repeated CPUUserMinute cpu_users = 11;
+  bool process_windows = 12;
 }

@@ -65,7 +65,7 @@ func (c *Config) setDefaults() error {
 		c.PollInterval = time.Second
 	}
 	if c.AggregationInterval == 0 {
-		c.AggregationInterval = 10 * time.Second
+		c.AggregationInterval = time.Minute
 	}
 	if c.PollInterval < 0 || c.AggregationInterval < 0 {
 		return fmt.Errorf("network poll and aggregation intervals must be positive")

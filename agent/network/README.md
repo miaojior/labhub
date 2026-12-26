@@ -10,7 +10,7 @@ Agent 安装前需确认宿主机支持内核 BTF、BPF tracing 和 fexit。建�
 - 在 `network.exclude_local_addresses` 和 `network.exclude_remote_addresses` 中分别配置本地与远端 IP 或 CIDR 排除列表。默认两份列表为空。Agent 在补充进程信息和用户态聚合之前丢弃任一端命中对应列表的记录。单个 IP 精确匹配，CIDR 匹配指定网段。IPv4 映射 IPv6 按 IPv4 匹配。地址未知时由另一端判定，两端均未知时保留记录。
 - 按宿主机 UID 和 TGID 归属。内核记录当前进程及父、祖父进程的 PID、名称及进程启动时间。Agent 通过 `/proc` 补充路径和命令行，使用启动时间校验 PID 复用。短命进程退出后可能只剩内核快照，进程在读取前重新 exec 时元数据也可能发生变化。命令行来自 `/proc`，进程可以自行改写其内容。
 - `domain` 按远端地址关联，详细规则见下文。采集不读取 DNS 数据包或应用载荷。
-- 内核按单调时钟分片并保留墙上时间窗口起点。默认每秒轮询，延后一个内核分片读取已结束的计数，再按自然时间 10 秒窗口和完整属性汇总。非默认的窗口从当地午夜起算，跨午夜时截在午夜。墙上时钟跳变期间可能出现窗口偏移。固定容量 Map 写入失败会记录丢失操作数，分片等待能减少读删竞争，无法保证无损。
+- 内核按单调时钟分片并保留墙上时间窗口起点。默认每秒轮询，延后一个内核分片读取已结束的计数，再按自然分钟和完整属性汇总。Agent 加载旧配置时将小于一分钟的正数窗口提升至一分钟。更长的窗口从当地午夜起算，跨午夜时截在午夜。墙上时钟跳变期间可能出现窗口偏移。固定容量 Map 写入失败会记录丢失操作数，分片等待能减少读删竞争，无法保证无损。
 
 Linux 回调与双栈路径可参阅 [IPv4 Socket 族实现](https://github.com/torvalds/linux/blob/v6.8/net/ipv4/af_inet.c)、[IPv6 Socket 族实现](https://github.com/torvalds/linux/blob/v6.8/net/ipv6/af_inet6.c)、[IPv6 UDP 实现](https://github.com/torvalds/linux/blob/v6.8/net/ipv6/udp.c)。采集口径参考 [Picosnitch v2.2.1](https://github.com/elesiuta/picosnitch/tree/v2.2.1)，此处 eBPF 程序独立实现。
 

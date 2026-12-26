@@ -9,13 +9,14 @@ import (
 )
 
 type aggregate struct {
-	table string
-	keys  string
-	sum   string
-	min   string
-	max   string
-	value string
-	sql   string
+	table       string
+	minuteTable string
+	keys        string
+	sum         string
+	min         string
+	max         string
+	value       string
+	sql         string
 }
 
 func cols(s string) []string { return strings.Fields(s) }
@@ -36,7 +37,7 @@ func (a aggregate) collectSQL(sources map[string]string) string {
 	return sql
 }
 
-func (a aggregate) update(ctx context.Context, tx pgx.Tx, stage map[string]string, timezone string) error {
+func (a aggregate) upsert(source string) string {
 	var updates []string
 	for _, c := range cols(a.sum) {
 		updates = append(updates, fmt.Sprintf("%s=CASE WHEN either.%s IS NULL THEN EXCLUDED.%s WHEN EXCLUDED.%s IS NULL THEN either.%s ELSE either.%s+EXCLUDED.%s END", c, c, c, c, c, c, c))
@@ -50,9 +51,12 @@ func (a aggregate) update(ctx context.Context, tx pgx.Tx, stage map[string]strin
 		updates = append(updates, fmt.Sprintf("%s=CASE WHEN either.%s=EXCLUDED.%s THEN EXCLUDED.%s END", c, c, c, c))
 	}
 	columns := strings.Join(a.columns(), ",")
-	query := "INSERT INTO " + a.table + " AS either (" + columns + ") SELECT " + columns +
-		" FROM (" + a.collectSQL(stage) + ") AS delta WHERE true ON CONFLICT (" +
+	return "INSERT INTO " + a.table + " AS either (" + columns + ") " + source + " ON CONFLICT (" +
 		strings.Join(cols(a.keys), ",") + ") DO UPDATE SET " + strings.Join(updates, ",")
+}
+
+func (a aggregate) update(ctx context.Context, tx pgx.Tx, stage map[string]string, timezone string) error {
+	query := a.upsert("SELECT " + strings.Join(a.columns(), ",") + " FROM (" + a.collectSQL(stage) + ") AS delta WHERE true")
 	_, err := tx.Exec(ctx, query, timezone)
 	if err != nil {
 		return fmt.Errorf("update %s: %w", a.table, err)
@@ -92,10 +96,11 @@ const gpuPreparation = `WITH known_processes AS (
 )`
 
 var gpuUserRollup = aggregate{
-	table: "gpu_user_hourly",
-	keys:  "server_id hour gpu_id uid",
-	sum:   "occupied_seconds memory_equivalent_seconds core_equivalent_seconds bandwidth_equivalent_seconds core_observed_seconds bandwidth_observed_seconds memory_used_integral encoder_utilization_integral decoder_utilization_integral",
-	max:   "memory_used_max",
+	table:       "gpu_user_hourly",
+	minuteTable: "gpu_user_minutes",
+	keys:        "server_id hour gpu_id uid",
+	sum:         "occupied_seconds memory_equivalent_seconds core_equivalent_seconds bandwidth_equivalent_seconds core_observed_seconds bandwidth_observed_seconds memory_used_integral encoder_utilization_integral decoder_utilization_integral",
+	max:         "memory_used_max",
 	sql: gpuPreparation + `
 	SELECT server_id,date_trunc('hour', timestamp, $1) AS hour,gpu_id,uid,
 	    sum(observed_seconds) AS occupied_seconds,
@@ -116,10 +121,11 @@ var gpuUserRollup = aggregate{
 }
 
 var gpuDeviceRollup = aggregate{
-	table: "gpu_device_hourly",
-	keys:  "server_id hour gpu_id",
-	sum:   "observed_seconds occupied_seconds idle_seconds occupancy_observed_seconds gpu_utilization_integral gpu_utilization_seconds memory_utilization_integral memory_utilization_seconds memory_used_integral memory_used_seconds encoder_utilization_integral encoder_utilization_seconds decoder_utilization_integral decoder_utilization_seconds",
-	max:   "memory_used_max",
+	table:       "gpu_device_hourly",
+	minuteTable: "gpu_device_minutes",
+	keys:        "server_id hour gpu_id",
+	sum:         "observed_seconds occupied_seconds idle_seconds occupancy_observed_seconds gpu_utilization_integral gpu_utilization_seconds memory_utilization_integral memory_utilization_seconds memory_used_integral memory_used_seconds encoder_utilization_integral encoder_utilization_seconds decoder_utilization_integral decoder_utilization_seconds",
+	max:         "memory_used_max",
 	sql: `WITH process_state AS (
 	    SELECT server_id,gpu_id,timestamp,
 	           bool_or(memory_used>0) AS occupied,
@@ -181,10 +187,11 @@ var cpuHostRollup = aggregate{
 }
 
 var cpuUserRollup = aggregate{
-	table: "cpu_memory_user_hourly",
-	keys:  "server_id hour uid",
-	sum:   "cpu_user cpu_system memory_observed_seconds memory_pss_integral swap_observed_seconds swap_pss_integral",
-	max:   "memory_pss_max swap_pss_max",
+	table:       "cpu_memory_user_hourly",
+	minuteTable: "cpu_memory_user_minutes",
+	keys:        "server_id hour uid",
+	sum:         "cpu_user cpu_system memory_observed_seconds memory_pss_integral swap_observed_seconds swap_pss_integral",
+	max:         "memory_pss_max swap_pss_max",
 	sql: `WITH pss AS (
 	    SELECT server_id,uid,memory_sample_time,
 	           sum(memory_pss) AS memory_pss,sum(swap_pss) AS swap_pss,

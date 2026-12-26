@@ -80,6 +80,13 @@ func TestPostgresGPUUsersKeepValidSamplesWithGaps(t *testing.T) {
 		}
 		requireSeconds(u.Bandwidth, 0.5)
 	}
+	if err := db.CompactDetails(ctx, server, 1); err != nil {
+		t.Fatal(err)
+	}
+	users := read(hour, hour.Add(3*time.Minute))
+	requireSeconds(users[0].Core, 0)
+	requireSeconds(users[1].Core, 1)
+	requireSeconds(users[1].Bandwidth, 1)
 }
 
 func TestPostgresGPUVRAMUsageUsesMatchingCapacityAndObservations(t *testing.T) {

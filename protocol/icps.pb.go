@@ -74,10 +74,11 @@ func (x *Identity) GetDisplayName() string {
 }
 
 type Registration struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	ServerId      int64                  `protobuf:"varint,1,opt,name=server_id,json=serverId,proto3" json:"server_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state                 protoimpl.MessageState `protogen:"open.v1"`
+	ServerId              int64                  `protobuf:"varint,1,opt,name=server_id,json=serverId,proto3" json:"server_id,omitempty"`
+	AcceptsProcessWindows bool                   `protobuf:"varint,2,opt,name=accepts_process_windows,json=acceptsProcessWindows,proto3" json:"accepts_process_windows,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
 }
 
 func (x *Registration) Reset() {
@@ -115,6 +116,13 @@ func (x *Registration) GetServerId() int64 {
 		return x.ServerId
 	}
 	return 0
+}
+
+func (x *Registration) GetAcceptsProcessWindows() bool {
+	if x != nil {
+		return x.AcceptsProcessWindows
+	}
+	return false
 }
 
 type Receipt struct {
@@ -545,6 +553,8 @@ type GPUProcess struct {
 	MemoryUtilization  *uint32                `protobuf:"varint,4,opt,name=memory_utilization,json=memoryUtilization,proto3,oneof" json:"memory_utilization,omitempty"`
 	EncoderUtilization *uint32                `protobuf:"varint,5,opt,name=encoder_utilization,json=encoderUtilization,proto3,oneof" json:"encoder_utilization,omitempty"`
 	DecoderUtilization *uint32                `protobuf:"varint,6,opt,name=decoder_utilization,json=decoderUtilization,proto3,oneof" json:"decoder_utilization,omitempty"`
+	PresentAtEnd       bool                   `protobuf:"varint,7,opt,name=present_at_end,json=presentAtEnd,proto3" json:"present_at_end,omitempty"`
+	LastMemoryUsed     *uint64                `protobuf:"varint,8,opt,name=last_memory_used,json=lastMemoryUsed,proto3,oneof" json:"last_memory_used,omitempty"`
 	unknownFields      protoimpl.UnknownFields
 	sizeCache          protoimpl.SizeCache
 }
@@ -621,6 +631,328 @@ func (x *GPUProcess) GetDecoderUtilization() uint32 {
 	return 0
 }
 
+func (x *GPUProcess) GetPresentAtEnd() bool {
+	if x != nil {
+		return x.PresentAtEnd
+	}
+	return false
+}
+
+func (x *GPUProcess) GetLastMemoryUsed() uint64 {
+	if x != nil && x.LastMemoryUsed != nil {
+		return *x.LastMemoryUsed
+	}
+	return 0
+}
+
+type WeightedMetric struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Integral      float64                `protobuf:"fixed64,1,opt,name=integral,proto3" json:"integral,omitempty"`
+	Seconds       float64                `protobuf:"fixed64,2,opt,name=seconds,proto3" json:"seconds,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WeightedMetric) Reset() {
+	*x = WeightedMetric{}
+	mi := &file_protocol_icps_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WeightedMetric) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WeightedMetric) ProtoMessage() {}
+
+func (x *WeightedMetric) ProtoReflect() protoreflect.Message {
+	mi := &file_protocol_icps_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WeightedMetric.ProtoReflect.Descriptor instead.
+func (*WeightedMetric) Descriptor() ([]byte, []int) {
+	return file_protocol_icps_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *WeightedMetric) GetIntegral() float64 {
+	if x != nil {
+		return x.Integral
+	}
+	return 0
+}
+
+func (x *WeightedMetric) GetSeconds() float64 {
+	if x != nil {
+		return x.Seconds
+	}
+	return 0
+}
+
+type GPUUserMinute struct {
+	state                      protoimpl.MessageState `protogen:"open.v1"`
+	Uid                        uint32                 `protobuf:"varint,1,opt,name=uid,proto3" json:"uid,omitempty"`
+	OccupiedSeconds            float64                `protobuf:"fixed64,2,opt,name=occupied_seconds,json=occupiedSeconds,proto3" json:"occupied_seconds,omitempty"`
+	MemoryEquivalentSeconds    float64                `protobuf:"fixed64,3,opt,name=memory_equivalent_seconds,json=memoryEquivalentSeconds,proto3" json:"memory_equivalent_seconds,omitempty"`
+	CoreEquivalentSeconds      float64                `protobuf:"fixed64,4,opt,name=core_equivalent_seconds,json=coreEquivalentSeconds,proto3" json:"core_equivalent_seconds,omitempty"`
+	BandwidthEquivalentSeconds float64                `protobuf:"fixed64,5,opt,name=bandwidth_equivalent_seconds,json=bandwidthEquivalentSeconds,proto3" json:"bandwidth_equivalent_seconds,omitempty"`
+	CoreObservedSeconds        float64                `protobuf:"fixed64,6,opt,name=core_observed_seconds,json=coreObservedSeconds,proto3" json:"core_observed_seconds,omitempty"`
+	BandwidthObservedSeconds   float64                `protobuf:"fixed64,7,opt,name=bandwidth_observed_seconds,json=bandwidthObservedSeconds,proto3" json:"bandwidth_observed_seconds,omitempty"`
+	MemoryIntegral             float64                `protobuf:"fixed64,8,opt,name=memory_integral,json=memoryIntegral,proto3" json:"memory_integral,omitempty"`
+	MemoryMax                  uint64                 `protobuf:"varint,9,opt,name=memory_max,json=memoryMax,proto3" json:"memory_max,omitempty"`
+	EncoderIntegral            *float64               `protobuf:"fixed64,10,opt,name=encoder_integral,json=encoderIntegral,proto3,oneof" json:"encoder_integral,omitempty"`
+	DecoderIntegral            *float64               `protobuf:"fixed64,11,opt,name=decoder_integral,json=decoderIntegral,proto3,oneof" json:"decoder_integral,omitempty"`
+	unknownFields              protoimpl.UnknownFields
+	sizeCache                  protoimpl.SizeCache
+}
+
+func (x *GPUUserMinute) Reset() {
+	*x = GPUUserMinute{}
+	mi := &file_protocol_icps_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GPUUserMinute) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GPUUserMinute) ProtoMessage() {}
+
+func (x *GPUUserMinute) ProtoReflect() protoreflect.Message {
+	mi := &file_protocol_icps_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GPUUserMinute.ProtoReflect.Descriptor instead.
+func (*GPUUserMinute) Descriptor() ([]byte, []int) {
+	return file_protocol_icps_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *GPUUserMinute) GetUid() uint32 {
+	if x != nil {
+		return x.Uid
+	}
+	return 0
+}
+
+func (x *GPUUserMinute) GetOccupiedSeconds() float64 {
+	if x != nil {
+		return x.OccupiedSeconds
+	}
+	return 0
+}
+
+func (x *GPUUserMinute) GetMemoryEquivalentSeconds() float64 {
+	if x != nil {
+		return x.MemoryEquivalentSeconds
+	}
+	return 0
+}
+
+func (x *GPUUserMinute) GetCoreEquivalentSeconds() float64 {
+	if x != nil {
+		return x.CoreEquivalentSeconds
+	}
+	return 0
+}
+
+func (x *GPUUserMinute) GetBandwidthEquivalentSeconds() float64 {
+	if x != nil {
+		return x.BandwidthEquivalentSeconds
+	}
+	return 0
+}
+
+func (x *GPUUserMinute) GetCoreObservedSeconds() float64 {
+	if x != nil {
+		return x.CoreObservedSeconds
+	}
+	return 0
+}
+
+func (x *GPUUserMinute) GetBandwidthObservedSeconds() float64 {
+	if x != nil {
+		return x.BandwidthObservedSeconds
+	}
+	return 0
+}
+
+func (x *GPUUserMinute) GetMemoryIntegral() float64 {
+	if x != nil {
+		return x.MemoryIntegral
+	}
+	return 0
+}
+
+func (x *GPUUserMinute) GetMemoryMax() uint64 {
+	if x != nil {
+		return x.MemoryMax
+	}
+	return 0
+}
+
+func (x *GPUUserMinute) GetEncoderIntegral() float64 {
+	if x != nil && x.EncoderIntegral != nil {
+		return *x.EncoderIntegral
+	}
+	return 0
+}
+
+func (x *GPUUserMinute) GetDecoderIntegral() float64 {
+	if x != nil && x.DecoderIntegral != nil {
+		return *x.DecoderIntegral
+	}
+	return 0
+}
+
+type GPUMinute struct {
+	state             protoimpl.MessageState `protogen:"open.v1"`
+	SampledAtNs       int64                  `protobuf:"varint,1,opt,name=sampled_at_ns,json=sampledAtNs,proto3" json:"sampled_at_ns,omitempty"`
+	MemorySampledAtNs int64                  `protobuf:"varint,2,opt,name=memory_sampled_at_ns,json=memorySampledAtNs,proto3" json:"memory_sampled_at_ns,omitempty"`
+	LastMemoryUsed    *uint64                `protobuf:"varint,3,opt,name=last_memory_used,json=lastMemoryUsed,proto3,oneof" json:"last_memory_used,omitempty"`
+	MemoryMax         *uint64                `protobuf:"varint,4,opt,name=memory_max,json=memoryMax,proto3,oneof" json:"memory_max,omitempty"`
+	OccupiedSeconds   float64                `protobuf:"fixed64,5,opt,name=occupied_seconds,json=occupiedSeconds,proto3" json:"occupied_seconds,omitempty"`
+	IdleSeconds       float64                `protobuf:"fixed64,6,opt,name=idle_seconds,json=idleSeconds,proto3" json:"idle_seconds,omitempty"`
+	Core              *WeightedMetric        `protobuf:"bytes,7,opt,name=core,proto3" json:"core,omitempty"`
+	Bandwidth         *WeightedMetric        `protobuf:"bytes,8,opt,name=bandwidth,proto3" json:"bandwidth,omitempty"`
+	Memory            *WeightedMetric        `protobuf:"bytes,9,opt,name=memory,proto3" json:"memory,omitempty"`
+	Encoder           *WeightedMetric        `protobuf:"bytes,10,opt,name=encoder,proto3" json:"encoder,omitempty"`
+	Decoder           *WeightedMetric        `protobuf:"bytes,11,opt,name=decoder,proto3" json:"decoder,omitempty"`
+	Users             []*GPUUserMinute       `protobuf:"bytes,12,rep,name=users,proto3" json:"users,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
+}
+
+func (x *GPUMinute) Reset() {
+	*x = GPUMinute{}
+	mi := &file_protocol_icps_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GPUMinute) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GPUMinute) ProtoMessage() {}
+
+func (x *GPUMinute) ProtoReflect() protoreflect.Message {
+	mi := &file_protocol_icps_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GPUMinute.ProtoReflect.Descriptor instead.
+func (*GPUMinute) Descriptor() ([]byte, []int) {
+	return file_protocol_icps_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *GPUMinute) GetSampledAtNs() int64 {
+	if x != nil {
+		return x.SampledAtNs
+	}
+	return 0
+}
+
+func (x *GPUMinute) GetMemorySampledAtNs() int64 {
+	if x != nil {
+		return x.MemorySampledAtNs
+	}
+	return 0
+}
+
+func (x *GPUMinute) GetLastMemoryUsed() uint64 {
+	if x != nil && x.LastMemoryUsed != nil {
+		return *x.LastMemoryUsed
+	}
+	return 0
+}
+
+func (x *GPUMinute) GetMemoryMax() uint64 {
+	if x != nil && x.MemoryMax != nil {
+		return *x.MemoryMax
+	}
+	return 0
+}
+
+func (x *GPUMinute) GetOccupiedSeconds() float64 {
+	if x != nil {
+		return x.OccupiedSeconds
+	}
+	return 0
+}
+
+func (x *GPUMinute) GetIdleSeconds() float64 {
+	if x != nil {
+		return x.IdleSeconds
+	}
+	return 0
+}
+
+func (x *GPUMinute) GetCore() *WeightedMetric {
+	if x != nil {
+		return x.Core
+	}
+	return nil
+}
+
+func (x *GPUMinute) GetBandwidth() *WeightedMetric {
+	if x != nil {
+		return x.Bandwidth
+	}
+	return nil
+}
+
+func (x *GPUMinute) GetMemory() *WeightedMetric {
+	if x != nil {
+		return x.Memory
+	}
+	return nil
+}
+
+func (x *GPUMinute) GetEncoder() *WeightedMetric {
+	if x != nil {
+		return x.Encoder
+	}
+	return nil
+}
+
+func (x *GPUMinute) GetDecoder() *WeightedMetric {
+	if x != nil {
+		return x.Decoder
+	}
+	return nil
+}
+
+func (x *GPUMinute) GetUsers() []*GPUUserMinute {
+	if x != nil {
+		return x.Users
+	}
+	return nil
+}
+
 type GPUFrame struct {
 	state              protoimpl.MessageState `protogen:"open.v1"`
 	TimeNs             int64                  `protobuf:"varint,1,opt,name=time_ns,json=timeNs,proto3" json:"time_ns,omitempty"`
@@ -636,13 +968,14 @@ type GPUFrame struct {
 	DecoderUtilization *uint32                `protobuf:"varint,11,opt,name=decoder_utilization,json=decoderUtilization,proto3,oneof" json:"decoder_utilization,omitempty"`
 	ProcessCount       *int32                 `protobuf:"varint,12,opt,name=process_count,json=processCount,proto3,oneof" json:"process_count,omitempty"`
 	Processes          []*GPUProcess          `protobuf:"bytes,13,rep,name=processes,proto3" json:"processes,omitempty"`
+	Minute             *GPUMinute             `protobuf:"bytes,14,opt,name=minute,proto3" json:"minute,omitempty"`
 	unknownFields      protoimpl.UnknownFields
 	sizeCache          protoimpl.SizeCache
 }
 
 func (x *GPUFrame) Reset() {
 	*x = GPUFrame{}
-	mi := &file_protocol_icps_proto_msgTypes[8]
+	mi := &file_protocol_icps_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -654,7 +987,7 @@ func (x *GPUFrame) String() string {
 func (*GPUFrame) ProtoMessage() {}
 
 func (x *GPUFrame) ProtoReflect() protoreflect.Message {
-	mi := &file_protocol_icps_proto_msgTypes[8]
+	mi := &file_protocol_icps_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -667,7 +1000,7 @@ func (x *GPUFrame) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GPUFrame.ProtoReflect.Descriptor instead.
 func (*GPUFrame) Descriptor() ([]byte, []int) {
-	return file_protocol_icps_proto_rawDescGZIP(), []int{8}
+	return file_protocol_icps_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *GPUFrame) GetTimeNs() int64 {
@@ -761,6 +1094,13 @@ func (x *GPUFrame) GetProcesses() []*GPUProcess {
 	return nil
 }
 
+func (x *GPUFrame) GetMinute() *GPUMinute {
+	if x != nil {
+		return x.Minute
+	}
+	return nil
+}
+
 type CPUTicks struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	User          uint64                 `protobuf:"varint,1,opt,name=user,proto3" json:"user,omitempty"`
@@ -777,7 +1117,7 @@ type CPUTicks struct {
 
 func (x *CPUTicks) Reset() {
 	*x = CPUTicks{}
-	mi := &file_protocol_icps_proto_msgTypes[9]
+	mi := &file_protocol_icps_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -789,7 +1129,7 @@ func (x *CPUTicks) String() string {
 func (*CPUTicks) ProtoMessage() {}
 
 func (x *CPUTicks) ProtoReflect() protoreflect.Message {
-	mi := &file_protocol_icps_proto_msgTypes[9]
+	mi := &file_protocol_icps_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -802,7 +1142,7 @@ func (x *CPUTicks) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CPUTicks.ProtoReflect.Descriptor instead.
 func (*CPUTicks) Descriptor() ([]byte, []int) {
-	return file_protocol_icps_proto_rawDescGZIP(), []int{9}
+	return file_protocol_icps_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *CPUTicks) GetUser() uint64 {
@@ -878,7 +1218,7 @@ type HostMemory struct {
 
 func (x *HostMemory) Reset() {
 	*x = HostMemory{}
-	mi := &file_protocol_icps_proto_msgTypes[10]
+	mi := &file_protocol_icps_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -890,7 +1230,7 @@ func (x *HostMemory) String() string {
 func (*HostMemory) ProtoMessage() {}
 
 func (x *HostMemory) ProtoReflect() protoreflect.Message {
-	mi := &file_protocol_icps_proto_msgTypes[10]
+	mi := &file_protocol_icps_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -903,7 +1243,7 @@ func (x *HostMemory) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HostMemory.ProtoReflect.Descriptor instead.
 func (*HostMemory) Descriptor() ([]byte, []int) {
-	return file_protocol_icps_proto_rawDescGZIP(), []int{10}
+	return file_protocol_icps_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *HostMemory) GetTimeNs() int64 {
@@ -983,7 +1323,7 @@ type CPUHost struct {
 
 func (x *CPUHost) Reset() {
 	*x = CPUHost{}
-	mi := &file_protocol_icps_proto_msgTypes[11]
+	mi := &file_protocol_icps_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -995,7 +1335,7 @@ func (x *CPUHost) String() string {
 func (*CPUHost) ProtoMessage() {}
 
 func (x *CPUHost) ProtoReflect() protoreflect.Message {
-	mi := &file_protocol_icps_proto_msgTypes[11]
+	mi := &file_protocol_icps_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1008,7 +1348,7 @@ func (x *CPUHost) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CPUHost.ProtoReflect.Descriptor instead.
 func (*CPUHost) Descriptor() ([]byte, []int) {
-	return file_protocol_icps_proto_rawDescGZIP(), []int{11}
+	return file_protocol_icps_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *CPUHost) GetTimeNs() int64 {
@@ -1065,7 +1405,7 @@ type ProcessMemory struct {
 
 func (x *ProcessMemory) Reset() {
 	*x = ProcessMemory{}
-	mi := &file_protocol_icps_proto_msgTypes[12]
+	mi := &file_protocol_icps_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1077,7 +1417,7 @@ func (x *ProcessMemory) String() string {
 func (*ProcessMemory) ProtoMessage() {}
 
 func (x *ProcessMemory) ProtoReflect() protoreflect.Message {
-	mi := &file_protocol_icps_proto_msgTypes[12]
+	mi := &file_protocol_icps_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1090,7 +1430,7 @@ func (x *ProcessMemory) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProcessMemory.ProtoReflect.Descriptor instead.
 func (*ProcessMemory) Descriptor() ([]byte, []int) {
-	return file_protocol_icps_proto_rawDescGZIP(), []int{12}
+	return file_protocol_icps_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *ProcessMemory) GetTimeNs() int64 {
@@ -1136,7 +1476,7 @@ type CPUProcess struct {
 
 func (x *CPUProcess) Reset() {
 	*x = CPUProcess{}
-	mi := &file_protocol_icps_proto_msgTypes[13]
+	mi := &file_protocol_icps_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1148,7 +1488,7 @@ func (x *CPUProcess) String() string {
 func (*CPUProcess) ProtoMessage() {}
 
 func (x *CPUProcess) ProtoReflect() protoreflect.Message {
-	mi := &file_protocol_icps_proto_msgTypes[13]
+	mi := &file_protocol_icps_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1161,7 +1501,7 @@ func (x *CPUProcess) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CPUProcess.ProtoReflect.Descriptor instead.
 func (*CPUProcess) Descriptor() ([]byte, []int) {
-	return file_protocol_icps_proto_rawDescGZIP(), []int{13}
+	return file_protocol_icps_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *CPUProcess) GetTimeNs() int64 {
@@ -1213,6 +1553,82 @@ func (x *CPUProcess) GetMemory() *ProcessMemory {
 	return nil
 }
 
+type CPUUserMinute struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	TimeNs        int64                  `protobuf:"varint,1,opt,name=time_ns,json=timeNs,proto3" json:"time_ns,omitempty"`
+	Uid           uint32                 `protobuf:"varint,2,opt,name=uid,proto3" json:"uid,omitempty"`
+	CpuUser       *uint64                `protobuf:"varint,3,opt,name=cpu_user,json=cpuUser,proto3,oneof" json:"cpu_user,omitempty"`
+	CpuSystem     *uint64                `protobuf:"varint,4,opt,name=cpu_system,json=cpuSystem,proto3,oneof" json:"cpu_system,omitempty"`
+	Memory        *ProcessMemory         `protobuf:"bytes,5,opt,name=memory,proto3" json:"memory,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CPUUserMinute) Reset() {
+	*x = CPUUserMinute{}
+	mi := &file_protocol_icps_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CPUUserMinute) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CPUUserMinute) ProtoMessage() {}
+
+func (x *CPUUserMinute) ProtoReflect() protoreflect.Message {
+	mi := &file_protocol_icps_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CPUUserMinute.ProtoReflect.Descriptor instead.
+func (*CPUUserMinute) Descriptor() ([]byte, []int) {
+	return file_protocol_icps_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *CPUUserMinute) GetTimeNs() int64 {
+	if x != nil {
+		return x.TimeNs
+	}
+	return 0
+}
+
+func (x *CPUUserMinute) GetUid() uint32 {
+	if x != nil {
+		return x.Uid
+	}
+	return 0
+}
+
+func (x *CPUUserMinute) GetCpuUser() uint64 {
+	if x != nil && x.CpuUser != nil {
+		return *x.CpuUser
+	}
+	return 0
+}
+
+func (x *CPUUserMinute) GetCpuSystem() uint64 {
+	if x != nil && x.CpuSystem != nil {
+		return *x.CpuSystem
+	}
+	return 0
+}
+
+func (x *CPUUserMinute) GetMemory() *ProcessMemory {
+	if x != nil {
+		return x.Memory
+	}
+	return nil
+}
+
 type DiskSample struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	TimeNs        int64                  `protobuf:"varint,1,opt,name=time_ns,json=timeNs,proto3" json:"time_ns,omitempty"`
@@ -1225,7 +1641,7 @@ type DiskSample struct {
 
 func (x *DiskSample) Reset() {
 	*x = DiskSample{}
-	mi := &file_protocol_icps_proto_msgTypes[14]
+	mi := &file_protocol_icps_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1237,7 +1653,7 @@ func (x *DiskSample) String() string {
 func (*DiskSample) ProtoMessage() {}
 
 func (x *DiskSample) ProtoReflect() protoreflect.Message {
-	mi := &file_protocol_icps_proto_msgTypes[14]
+	mi := &file_protocol_icps_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1250,7 +1666,7 @@ func (x *DiskSample) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DiskSample.ProtoReflect.Descriptor instead.
 func (*DiskSample) Descriptor() ([]byte, []int) {
-	return file_protocol_icps_proto_rawDescGZIP(), []int{14}
+	return file_protocol_icps_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *DiskSample) GetTimeNs() int64 {
@@ -1296,7 +1712,7 @@ type FilesystemMount struct {
 
 func (x *FilesystemMount) Reset() {
 	*x = FilesystemMount{}
-	mi := &file_protocol_icps_proto_msgTypes[15]
+	mi := &file_protocol_icps_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1308,7 +1724,7 @@ func (x *FilesystemMount) String() string {
 func (*FilesystemMount) ProtoMessage() {}
 
 func (x *FilesystemMount) ProtoReflect() protoreflect.Message {
-	mi := &file_protocol_icps_proto_msgTypes[15]
+	mi := &file_protocol_icps_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1321,7 +1737,7 @@ func (x *FilesystemMount) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FilesystemMount.ProtoReflect.Descriptor instead.
 func (*FilesystemMount) Descriptor() ([]byte, []int) {
-	return file_protocol_icps_proto_rawDescGZIP(), []int{15}
+	return file_protocol_icps_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *FilesystemMount) GetMountpoint() string {
@@ -1383,7 +1799,7 @@ type FilesystemSnapshot struct {
 
 func (x *FilesystemSnapshot) Reset() {
 	*x = FilesystemSnapshot{}
-	mi := &file_protocol_icps_proto_msgTypes[16]
+	mi := &file_protocol_icps_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1395,7 +1811,7 @@ func (x *FilesystemSnapshot) String() string {
 func (*FilesystemSnapshot) ProtoMessage() {}
 
 func (x *FilesystemSnapshot) ProtoReflect() protoreflect.Message {
-	mi := &file_protocol_icps_proto_msgTypes[16]
+	mi := &file_protocol_icps_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1408,7 +1824,7 @@ func (x *FilesystemSnapshot) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FilesystemSnapshot.ProtoReflect.Descriptor instead.
 func (*FilesystemSnapshot) Descriptor() ([]byte, []int) {
-	return file_protocol_icps_proto_rawDescGZIP(), []int{16}
+	return file_protocol_icps_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *FilesystemSnapshot) GetTimeNs() int64 {
@@ -1437,7 +1853,7 @@ type AgentAlert struct {
 
 func (x *AgentAlert) Reset() {
 	*x = AgentAlert{}
-	mi := &file_protocol_icps_proto_msgTypes[17]
+	mi := &file_protocol_icps_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1449,7 +1865,7 @@ func (x *AgentAlert) String() string {
 func (*AgentAlert) ProtoMessage() {}
 
 func (x *AgentAlert) ProtoReflect() protoreflect.Message {
-	mi := &file_protocol_icps_proto_msgTypes[17]
+	mi := &file_protocol_icps_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1462,7 +1878,7 @@ func (x *AgentAlert) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AgentAlert.ProtoReflect.Descriptor instead.
 func (*AgentAlert) Descriptor() ([]byte, []int) {
-	return file_protocol_icps_proto_rawDescGZIP(), []int{17}
+	return file_protocol_icps_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *AgentAlert) GetComponent() string {
@@ -1494,24 +1910,26 @@ func (x *AgentAlert) GetLastAtNs() int64 {
 }
 
 type Batch struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Identity      *Identity              `protobuf:"bytes,1,opt,name=identity,proto3" json:"identity,omitempty"`
-	SentAtNs      int64                  `protobuf:"varint,2,opt,name=sent_at_ns,json=sentAtNs,proto3" json:"sent_at_ns,omitempty"`
-	Accounts      []*Account             `protobuf:"bytes,3,rep,name=accounts,proto3" json:"accounts,omitempty"`
-	Network       []*NetworkSample       `protobuf:"bytes,4,rep,name=network,proto3" json:"network,omitempty"`
-	Gpu           []*GPUFrame            `protobuf:"bytes,5,rep,name=gpu,proto3" json:"gpu,omitempty"`
-	CpuHosts      []*CPUHost             `protobuf:"bytes,6,rep,name=cpu_hosts,json=cpuHosts,proto3" json:"cpu_hosts,omitempty"`
-	CpuProcesses  []*CPUProcess          `protobuf:"bytes,7,rep,name=cpu_processes,json=cpuProcesses,proto3" json:"cpu_processes,omitempty"`
-	Disk          []*DiskSample          `protobuf:"bytes,8,rep,name=disk,proto3" json:"disk,omitempty"`
-	Filesystems   *FilesystemSnapshot    `protobuf:"bytes,9,opt,name=filesystems,proto3" json:"filesystems,omitempty"`
-	Alerts        []*AgentAlert          `protobuf:"bytes,10,rep,name=alerts,proto3" json:"alerts,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	Identity       *Identity              `protobuf:"bytes,1,opt,name=identity,proto3" json:"identity,omitempty"`
+	SentAtNs       int64                  `protobuf:"varint,2,opt,name=sent_at_ns,json=sentAtNs,proto3" json:"sent_at_ns,omitempty"`
+	Accounts       []*Account             `protobuf:"bytes,3,rep,name=accounts,proto3" json:"accounts,omitempty"`
+	Network        []*NetworkSample       `protobuf:"bytes,4,rep,name=network,proto3" json:"network,omitempty"`
+	Gpu            []*GPUFrame            `protobuf:"bytes,5,rep,name=gpu,proto3" json:"gpu,omitempty"`
+	CpuHosts       []*CPUHost             `protobuf:"bytes,6,rep,name=cpu_hosts,json=cpuHosts,proto3" json:"cpu_hosts,omitempty"`
+	CpuProcesses   []*CPUProcess          `protobuf:"bytes,7,rep,name=cpu_processes,json=cpuProcesses,proto3" json:"cpu_processes,omitempty"`
+	Disk           []*DiskSample          `protobuf:"bytes,8,rep,name=disk,proto3" json:"disk,omitempty"`
+	Filesystems    *FilesystemSnapshot    `protobuf:"bytes,9,opt,name=filesystems,proto3" json:"filesystems,omitempty"`
+	Alerts         []*AgentAlert          `protobuf:"bytes,10,rep,name=alerts,proto3" json:"alerts,omitempty"`
+	CpuUsers       []*CPUUserMinute       `protobuf:"bytes,11,rep,name=cpu_users,json=cpuUsers,proto3" json:"cpu_users,omitempty"`
+	ProcessWindows bool                   `protobuf:"varint,12,opt,name=process_windows,json=processWindows,proto3" json:"process_windows,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *Batch) Reset() {
 	*x = Batch{}
-	mi := &file_protocol_icps_proto_msgTypes[18]
+	mi := &file_protocol_icps_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1523,7 +1941,7 @@ func (x *Batch) String() string {
 func (*Batch) ProtoMessage() {}
 
 func (x *Batch) ProtoReflect() protoreflect.Message {
-	mi := &file_protocol_icps_proto_msgTypes[18]
+	mi := &file_protocol_icps_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1536,7 +1954,7 @@ func (x *Batch) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Batch.ProtoReflect.Descriptor instead.
 func (*Batch) Descriptor() ([]byte, []int) {
-	return file_protocol_icps_proto_rawDescGZIP(), []int{18}
+	return file_protocol_icps_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *Batch) GetIdentity() *Identity {
@@ -1609,6 +2027,20 @@ func (x *Batch) GetAlerts() []*AgentAlert {
 	return nil
 }
 
+func (x *Batch) GetCpuUsers() []*CPUUserMinute {
+	if x != nil {
+		return x.CpuUsers
+	}
+	return nil
+}
+
+func (x *Batch) GetProcessWindows() bool {
+	if x != nil {
+		return x.ProcessWindows
+	}
+	return false
+}
+
 var File_protocol_icps_proto protoreflect.FileDescriptor
 
 const file_protocol_icps_proto_rawDesc = "" +
@@ -1616,9 +2048,10 @@ const file_protocol_icps_proto_rawDesc = "" +
 	"\x13protocol/icps.proto\x12\aicps.v1\"A\n" +
 	"\bIdentity\x12\x12\n" +
 	"\x04uuid\x18\x01 \x01(\tR\x04uuid\x12!\n" +
-	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\"+\n" +
+	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\"c\n" +
 	"\fRegistration\x12\x1b\n" +
-	"\tserver_id\x18\x01 \x01(\x03R\bserverId\"2\n" +
+	"\tserver_id\x18\x01 \x01(\x03R\bserverId\x126\n" +
+	"\x17accepts_process_windows\x18\x02 \x01(\bR\x15acceptsProcessWindows\"2\n" +
 	"\aReceipt\x12'\n" +
 	"\x0falerts_accepted\x18\x01 \x01(\bR\x0ealertsAccepted\"/\n" +
 	"\aAccount\x12\x10\n" +
@@ -1657,7 +2090,7 @@ const file_protocol_icps_proto_rawDesc = "" +
 	"\n" +
 	"recv_bytes\x18\x12 \x01(\x04R\trecvBytes\x12\x19\n" +
 	"\bsend_ops\x18\x13 \x01(\x04R\asendOps\x12\x19\n" +
-	"\brecv_ops\x18\x14 \x01(\x04R\arecvOps\"\x94\x03\n" +
+	"\brecv_ops\x18\x14 \x01(\x04R\arecvOps\"\xfe\x03\n" +
 	"\n" +
 	"GPUProcess\x12*\n" +
 	"\aprocess\x18\x01 \x01(\v2\x10.icps.v1.ProcessR\aprocess\x12$\n" +
@@ -1666,12 +2099,51 @@ const file_protocol_icps_proto_rawDesc = "" +
 	"\x0esm_utilization\x18\x03 \x01(\rH\x01R\rsmUtilization\x88\x01\x01\x122\n" +
 	"\x12memory_utilization\x18\x04 \x01(\rH\x02R\x11memoryUtilization\x88\x01\x01\x124\n" +
 	"\x13encoder_utilization\x18\x05 \x01(\rH\x03R\x12encoderUtilization\x88\x01\x01\x124\n" +
-	"\x13decoder_utilization\x18\x06 \x01(\rH\x04R\x12decoderUtilization\x88\x01\x01B\x0e\n" +
+	"\x13decoder_utilization\x18\x06 \x01(\rH\x04R\x12decoderUtilization\x88\x01\x01\x12$\n" +
+	"\x0epresent_at_end\x18\a \x01(\bR\fpresentAtEnd\x12-\n" +
+	"\x10last_memory_used\x18\b \x01(\x04H\x05R\x0elastMemoryUsed\x88\x01\x01B\x0e\n" +
 	"\f_memory_usedB\x11\n" +
 	"\x0f_sm_utilizationB\x15\n" +
 	"\x13_memory_utilizationB\x16\n" +
 	"\x14_encoder_utilizationB\x16\n" +
-	"\x14_decoder_utilization\"\x93\x05\n" +
+	"\x14_decoder_utilizationB\x13\n" +
+	"\x11_last_memory_used\"F\n" +
+	"\x0eWeightedMetric\x12\x1a\n" +
+	"\bintegral\x18\x01 \x01(\x01R\bintegral\x12\x18\n" +
+	"\aseconds\x18\x02 \x01(\x01R\aseconds\"\xc6\x04\n" +
+	"\rGPUUserMinute\x12\x10\n" +
+	"\x03uid\x18\x01 \x01(\rR\x03uid\x12)\n" +
+	"\x10occupied_seconds\x18\x02 \x01(\x01R\x0foccupiedSeconds\x12:\n" +
+	"\x19memory_equivalent_seconds\x18\x03 \x01(\x01R\x17memoryEquivalentSeconds\x126\n" +
+	"\x17core_equivalent_seconds\x18\x04 \x01(\x01R\x15coreEquivalentSeconds\x12@\n" +
+	"\x1cbandwidth_equivalent_seconds\x18\x05 \x01(\x01R\x1abandwidthEquivalentSeconds\x122\n" +
+	"\x15core_observed_seconds\x18\x06 \x01(\x01R\x13coreObservedSeconds\x12<\n" +
+	"\x1abandwidth_observed_seconds\x18\a \x01(\x01R\x18bandwidthObservedSeconds\x12'\n" +
+	"\x0fmemory_integral\x18\b \x01(\x01R\x0ememoryIntegral\x12\x1d\n" +
+	"\n" +
+	"memory_max\x18\t \x01(\x04R\tmemoryMax\x12.\n" +
+	"\x10encoder_integral\x18\n" +
+	" \x01(\x01H\x00R\x0fencoderIntegral\x88\x01\x01\x12.\n" +
+	"\x10decoder_integral\x18\v \x01(\x01H\x01R\x0fdecoderIntegral\x88\x01\x01B\x13\n" +
+	"\x11_encoder_integralB\x13\n" +
+	"\x11_decoder_integral\"\xce\x04\n" +
+	"\tGPUMinute\x12\"\n" +
+	"\rsampled_at_ns\x18\x01 \x01(\x03R\vsampledAtNs\x12/\n" +
+	"\x14memory_sampled_at_ns\x18\x02 \x01(\x03R\x11memorySampledAtNs\x12-\n" +
+	"\x10last_memory_used\x18\x03 \x01(\x04H\x00R\x0elastMemoryUsed\x88\x01\x01\x12\"\n" +
+	"\n" +
+	"memory_max\x18\x04 \x01(\x04H\x01R\tmemoryMax\x88\x01\x01\x12)\n" +
+	"\x10occupied_seconds\x18\x05 \x01(\x01R\x0foccupiedSeconds\x12!\n" +
+	"\fidle_seconds\x18\x06 \x01(\x01R\vidleSeconds\x12+\n" +
+	"\x04core\x18\a \x01(\v2\x17.icps.v1.WeightedMetricR\x04core\x125\n" +
+	"\tbandwidth\x18\b \x01(\v2\x17.icps.v1.WeightedMetricR\tbandwidth\x12/\n" +
+	"\x06memory\x18\t \x01(\v2\x17.icps.v1.WeightedMetricR\x06memory\x121\n" +
+	"\aencoder\x18\n" +
+	" \x01(\v2\x17.icps.v1.WeightedMetricR\aencoder\x121\n" +
+	"\adecoder\x18\v \x01(\v2\x17.icps.v1.WeightedMetricR\adecoder\x12,\n" +
+	"\x05users\x18\f \x03(\v2\x16.icps.v1.GPUUserMinuteR\x05usersB\x13\n" +
+	"\x11_last_memory_usedB\r\n" +
+	"\v_memory_max\"\xbf\x05\n" +
 	"\bGPUFrame\x12\x17\n" +
 	"\atime_ns\x18\x01 \x01(\x03R\x06timeNs\x12)\n" +
 	"\x10observed_seconds\x18\x02 \x01(\x01R\x0fobservedSeconds\x12\x12\n" +
@@ -1687,7 +2159,8 @@ const file_protocol_icps_proto_rawDesc = "" +
 	" \x01(\rH\x04R\x12encoderUtilization\x88\x01\x01\x124\n" +
 	"\x13decoder_utilization\x18\v \x01(\rH\x05R\x12decoderUtilization\x88\x01\x01\x12(\n" +
 	"\rprocess_count\x18\f \x01(\x05H\x06R\fprocessCount\x88\x01\x01\x121\n" +
-	"\tprocesses\x18\r \x03(\v2\x13.icps.v1.GPUProcessR\tprocessesB\x0f\n" +
+	"\tprocesses\x18\r \x03(\v2\x13.icps.v1.GPUProcessR\tprocesses\x12*\n" +
+	"\x06minute\x18\x0e \x01(\v2\x12.icps.v1.GPUMinuteR\x06minuteB\x0f\n" +
 	"\r_memory_totalB\x0e\n" +
 	"\f_memory_usedB\x12\n" +
 	"\x10_gpu_utilizationB\x15\n" +
@@ -1749,7 +2222,16 @@ const file_protocol_icps_proto_rawDesc = "" +
 	"\n" +
 	"cpu_system\x18\x05 \x01(\x04R\tcpuSystem\x12(\n" +
 	"\x10thread_count_max\x18\x06 \x01(\rR\x0ethreadCountMax\x12.\n" +
-	"\x06memory\x18\a \x01(\v2\x16.icps.v1.ProcessMemoryR\x06memory\"s\n" +
+	"\x06memory\x18\a \x01(\v2\x16.icps.v1.ProcessMemoryR\x06memory\"\xca\x01\n" +
+	"\rCPUUserMinute\x12\x17\n" +
+	"\atime_ns\x18\x01 \x01(\x03R\x06timeNs\x12\x10\n" +
+	"\x03uid\x18\x02 \x01(\rR\x03uid\x12\x1e\n" +
+	"\bcpu_user\x18\x03 \x01(\x04H\x00R\acpuUser\x88\x01\x01\x12\"\n" +
+	"\n" +
+	"cpu_system\x18\x04 \x01(\x04H\x01R\tcpuSystem\x88\x01\x01\x12.\n" +
+	"\x06memory\x18\x05 \x01(\v2\x16.icps.v1.ProcessMemoryR\x06memoryB\v\n" +
+	"\t_cpu_userB\r\n" +
+	"\v_cpu_system\"s\n" +
 	"\n" +
 	"DiskSample\x12\x17\n" +
 	"\atime_ns\x18\x01 \x01(\x03R\x06timeNs\x12\x10\n" +
@@ -1781,7 +2263,7 @@ const file_protocol_icps_proto_rawDesc = "" +
 	"\x04code\x18\x02 \x01(\tR\x04code\x12\x1e\n" +
 	"\vfirst_at_ns\x18\x03 \x01(\x03R\tfirstAtNs\x12\x1c\n" +
 	"\n" +
-	"last_at_ns\x18\x04 \x01(\x03R\blastAtNs\"\xd7\x03\n" +
+	"last_at_ns\x18\x04 \x01(\x03R\blastAtNs\"\xb5\x04\n" +
 	"\x05Batch\x12-\n" +
 	"\bidentity\x18\x01 \x01(\v2\x11.icps.v1.IdentityR\bidentity\x12\x1c\n" +
 	"\n" +
@@ -1794,7 +2276,9 @@ const file_protocol_icps_proto_rawDesc = "" +
 	"\x04disk\x18\b \x03(\v2\x13.icps.v1.DiskSampleR\x04disk\x12=\n" +
 	"\vfilesystems\x18\t \x01(\v2\x1b.icps.v1.FilesystemSnapshotR\vfilesystems\x12+\n" +
 	"\x06alerts\x18\n" +
-	" \x03(\v2\x13.icps.v1.AgentAlertR\x06alerts2m\n" +
+	" \x03(\v2\x13.icps.v1.AgentAlertR\x06alerts\x123\n" +
+	"\tcpu_users\x18\v \x03(\v2\x16.icps.v1.CPUUserMinuteR\bcpuUsers\x12'\n" +
+	"\x0fprocess_windows\x18\f \x01(\bR\x0eprocessWindows2m\n" +
 	"\tTelemetry\x124\n" +
 	"\bRegister\x12\x11.icps.v1.Identity\x1a\x15.icps.v1.Registration\x12*\n" +
 	"\x06Report\x12\x0e.icps.v1.Batch\x1a\x10.icps.v1.ReceiptB\x16Z\x14icps-labhub/protocolb\x06proto3"
@@ -1811,7 +2295,7 @@ func file_protocol_icps_proto_rawDescGZIP() []byte {
 	return file_protocol_icps_proto_rawDescData
 }
 
-var file_protocol_icps_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
+var file_protocol_icps_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
 var file_protocol_icps_proto_goTypes = []any{
 	(*Identity)(nil),           // 0: icps.v1.Identity
 	(*Registration)(nil),       // 1: icps.v1.Registration
@@ -1821,17 +2305,21 @@ var file_protocol_icps_proto_goTypes = []any{
 	(*Process)(nil),            // 5: icps.v1.Process
 	(*NetworkSample)(nil),      // 6: icps.v1.NetworkSample
 	(*GPUProcess)(nil),         // 7: icps.v1.GPUProcess
-	(*GPUFrame)(nil),           // 8: icps.v1.GPUFrame
-	(*CPUTicks)(nil),           // 9: icps.v1.CPUTicks
-	(*HostMemory)(nil),         // 10: icps.v1.HostMemory
-	(*CPUHost)(nil),            // 11: icps.v1.CPUHost
-	(*ProcessMemory)(nil),      // 12: icps.v1.ProcessMemory
-	(*CPUProcess)(nil),         // 13: icps.v1.CPUProcess
-	(*DiskSample)(nil),         // 14: icps.v1.DiskSample
-	(*FilesystemMount)(nil),    // 15: icps.v1.FilesystemMount
-	(*FilesystemSnapshot)(nil), // 16: icps.v1.FilesystemSnapshot
-	(*AgentAlert)(nil),         // 17: icps.v1.AgentAlert
-	(*Batch)(nil),              // 18: icps.v1.Batch
+	(*WeightedMetric)(nil),     // 8: icps.v1.WeightedMetric
+	(*GPUUserMinute)(nil),      // 9: icps.v1.GPUUserMinute
+	(*GPUMinute)(nil),          // 10: icps.v1.GPUMinute
+	(*GPUFrame)(nil),           // 11: icps.v1.GPUFrame
+	(*CPUTicks)(nil),           // 12: icps.v1.CPUTicks
+	(*HostMemory)(nil),         // 13: icps.v1.HostMemory
+	(*CPUHost)(nil),            // 14: icps.v1.CPUHost
+	(*ProcessMemory)(nil),      // 15: icps.v1.ProcessMemory
+	(*CPUProcess)(nil),         // 16: icps.v1.CPUProcess
+	(*CPUUserMinute)(nil),      // 17: icps.v1.CPUUserMinute
+	(*DiskSample)(nil),         // 18: icps.v1.DiskSample
+	(*FilesystemMount)(nil),    // 19: icps.v1.FilesystemMount
+	(*FilesystemSnapshot)(nil), // 20: icps.v1.FilesystemSnapshot
+	(*AgentAlert)(nil),         // 21: icps.v1.AgentAlert
+	(*Batch)(nil),              // 22: icps.v1.Batch
 }
 var file_protocol_icps_proto_depIdxs = []int32{
 	4,  // 0: icps.v1.Process.program:type_name -> icps.v1.Program
@@ -1839,30 +2327,39 @@ var file_protocol_icps_proto_depIdxs = []int32{
 	4,  // 2: icps.v1.NetworkSample.parent:type_name -> icps.v1.Program
 	4,  // 3: icps.v1.NetworkSample.grandparent:type_name -> icps.v1.Program
 	5,  // 4: icps.v1.GPUProcess.process:type_name -> icps.v1.Process
-	7,  // 5: icps.v1.GPUFrame.processes:type_name -> icps.v1.GPUProcess
-	9,  // 6: icps.v1.CPUHost.cpu:type_name -> icps.v1.CPUTicks
-	10, // 7: icps.v1.CPUHost.memory:type_name -> icps.v1.HostMemory
-	5,  // 8: icps.v1.CPUProcess.process:type_name -> icps.v1.Process
-	12, // 9: icps.v1.CPUProcess.memory:type_name -> icps.v1.ProcessMemory
-	15, // 10: icps.v1.FilesystemSnapshot.mounts:type_name -> icps.v1.FilesystemMount
-	0,  // 11: icps.v1.Batch.identity:type_name -> icps.v1.Identity
-	3,  // 12: icps.v1.Batch.accounts:type_name -> icps.v1.Account
-	6,  // 13: icps.v1.Batch.network:type_name -> icps.v1.NetworkSample
-	8,  // 14: icps.v1.Batch.gpu:type_name -> icps.v1.GPUFrame
-	11, // 15: icps.v1.Batch.cpu_hosts:type_name -> icps.v1.CPUHost
-	13, // 16: icps.v1.Batch.cpu_processes:type_name -> icps.v1.CPUProcess
-	14, // 17: icps.v1.Batch.disk:type_name -> icps.v1.DiskSample
-	16, // 18: icps.v1.Batch.filesystems:type_name -> icps.v1.FilesystemSnapshot
-	17, // 19: icps.v1.Batch.alerts:type_name -> icps.v1.AgentAlert
-	0,  // 20: icps.v1.Telemetry.Register:input_type -> icps.v1.Identity
-	18, // 21: icps.v1.Telemetry.Report:input_type -> icps.v1.Batch
-	1,  // 22: icps.v1.Telemetry.Register:output_type -> icps.v1.Registration
-	2,  // 23: icps.v1.Telemetry.Report:output_type -> icps.v1.Receipt
-	22, // [22:24] is the sub-list for method output_type
-	20, // [20:22] is the sub-list for method input_type
-	20, // [20:20] is the sub-list for extension type_name
-	20, // [20:20] is the sub-list for extension extendee
-	0,  // [0:20] is the sub-list for field type_name
+	8,  // 5: icps.v1.GPUMinute.core:type_name -> icps.v1.WeightedMetric
+	8,  // 6: icps.v1.GPUMinute.bandwidth:type_name -> icps.v1.WeightedMetric
+	8,  // 7: icps.v1.GPUMinute.memory:type_name -> icps.v1.WeightedMetric
+	8,  // 8: icps.v1.GPUMinute.encoder:type_name -> icps.v1.WeightedMetric
+	8,  // 9: icps.v1.GPUMinute.decoder:type_name -> icps.v1.WeightedMetric
+	9,  // 10: icps.v1.GPUMinute.users:type_name -> icps.v1.GPUUserMinute
+	7,  // 11: icps.v1.GPUFrame.processes:type_name -> icps.v1.GPUProcess
+	10, // 12: icps.v1.GPUFrame.minute:type_name -> icps.v1.GPUMinute
+	12, // 13: icps.v1.CPUHost.cpu:type_name -> icps.v1.CPUTicks
+	13, // 14: icps.v1.CPUHost.memory:type_name -> icps.v1.HostMemory
+	5,  // 15: icps.v1.CPUProcess.process:type_name -> icps.v1.Process
+	15, // 16: icps.v1.CPUProcess.memory:type_name -> icps.v1.ProcessMemory
+	15, // 17: icps.v1.CPUUserMinute.memory:type_name -> icps.v1.ProcessMemory
+	19, // 18: icps.v1.FilesystemSnapshot.mounts:type_name -> icps.v1.FilesystemMount
+	0,  // 19: icps.v1.Batch.identity:type_name -> icps.v1.Identity
+	3,  // 20: icps.v1.Batch.accounts:type_name -> icps.v1.Account
+	6,  // 21: icps.v1.Batch.network:type_name -> icps.v1.NetworkSample
+	11, // 22: icps.v1.Batch.gpu:type_name -> icps.v1.GPUFrame
+	14, // 23: icps.v1.Batch.cpu_hosts:type_name -> icps.v1.CPUHost
+	16, // 24: icps.v1.Batch.cpu_processes:type_name -> icps.v1.CPUProcess
+	18, // 25: icps.v1.Batch.disk:type_name -> icps.v1.DiskSample
+	20, // 26: icps.v1.Batch.filesystems:type_name -> icps.v1.FilesystemSnapshot
+	21, // 27: icps.v1.Batch.alerts:type_name -> icps.v1.AgentAlert
+	17, // 28: icps.v1.Batch.cpu_users:type_name -> icps.v1.CPUUserMinute
+	0,  // 29: icps.v1.Telemetry.Register:input_type -> icps.v1.Identity
+	22, // 30: icps.v1.Telemetry.Report:input_type -> icps.v1.Batch
+	1,  // 31: icps.v1.Telemetry.Register:output_type -> icps.v1.Registration
+	2,  // 32: icps.v1.Telemetry.Report:output_type -> icps.v1.Receipt
+	31, // [31:33] is the sub-list for method output_type
+	29, // [29:31] is the sub-list for method input_type
+	29, // [29:29] is the sub-list for extension type_name
+	29, // [29:29] is the sub-list for extension extendee
+	0,  // [0:29] is the sub-list for field type_name
 }
 
 func init() { file_protocol_icps_proto_init() }
@@ -1871,17 +2368,20 @@ func file_protocol_icps_proto_init() {
 		return
 	}
 	file_protocol_icps_proto_msgTypes[7].OneofWrappers = []any{}
-	file_protocol_icps_proto_msgTypes[8].OneofWrappers = []any{}
+	file_protocol_icps_proto_msgTypes[9].OneofWrappers = []any{}
 	file_protocol_icps_proto_msgTypes[10].OneofWrappers = []any{}
-	file_protocol_icps_proto_msgTypes[12].OneofWrappers = []any{}
+	file_protocol_icps_proto_msgTypes[11].OneofWrappers = []any{}
+	file_protocol_icps_proto_msgTypes[13].OneofWrappers = []any{}
 	file_protocol_icps_proto_msgTypes[15].OneofWrappers = []any{}
+	file_protocol_icps_proto_msgTypes[17].OneofWrappers = []any{}
+	file_protocol_icps_proto_msgTypes[19].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_protocol_icps_proto_rawDesc), len(file_protocol_icps_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   19,
+			NumMessages:   23,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

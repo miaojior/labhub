@@ -26,6 +26,21 @@ Agent 和 Panel 默认以 INFO 级别向标准错误输出结构化文本日志�
 
 Agent 的日志查看方式为 `journalctl -u icps-agent.service -n 100 --no-pager`。容器 Panel 使用 `docker compose -f panel/compose.yaml --env-file panel/.env logs --tail=100 panel`。排查单个失败批次时，可根据两端的 `sent_at_ns` 和 Panel 日志中的 Agent UUID 对照。远程上报失败的批次不会自动重发，SQLite 本地归档也没有自动补传机制。
 
+## 历史明细合并
+
+1. 先用 `pg_dump -Fc` 备份全库，保存校验和，使用 `pg_restore --exit-on-error --file=/dev/null` 验证归档可完整读取。预留新分区、排序临时文件和 WAL 空间。
+2. 先升级 Panel，检查启动日志中的 `005_detail_windows.sql` 和健康接口。迁移增加明细标记及分钟统计表。新 Agent 注册时要求 Panel 支持 `accepts_process_windows`。旧 Agent 可以在滚动更新期间继续上报。
+3. 将 Agent 的 `network.window` 设为 `60s`，保留原采样、上报周期及各采集开关。逐台升级并检查心跳、分钟统计及下一个五分钟边界后的进程明细。
+4. 从 `/api/v1/servers` 取得服务器数字 ID，逐台运行以下命令。默认一次处理一天。数据库负载允许时可通过 `-compact-workers` 指定并行天数。每个工作连接的排序操作可使用 256 MiB，多个排序会叠加。切换分区期间可能短暂阻塞同表读写。
+
+```sh
+docker compose exec -T panel /icps-panel -config /etc/icps/panel.yaml -compact-details "$SERVER_ID"
+```
+
+合并按服务器、日期和模块分事务。每个事务从旧样本重建相关分钟统计并校验新分区，使用写入锁复制并发到达的新格式记录，随后原子替换旧分区。已提交分区可跳过，失败后检查错误再重跑同一命令。原小时汇总继续使用。逐秒帧和窗口内单次读数只能从转换前备份恢复。需要回退时先停新 Agent 上报，在独立数据库验证备份恢复，核对备份之后新增的批次后再安排切换。
+
+验收时核对 `cpu_memory_process_samples` 的时间戳能被 300 秒整除，`gpu_device_samples`、`gpu_process_samples` 和默认配置下的 `network_connections` 能被 60 秒整除。四表的 `NOT bucketed` 行数应为零。按完整历史小时对比明细及分钟统计与原小时汇总，再检查 `pg_database_size`、总览、用户趋势与新心跳。
+
 ## 总览升级
 
 先升级 Panel，启动会应用 `003_overview.sql`。确认 `GET /api/v1/overview` 返回服务器列表，再升级各台 Linux Agent。旧 Agent 可继续上报。升级后等待新的完整批次到达，用 `filesystems_sampled_at` 和 `filesystems` 核对挂载快照。

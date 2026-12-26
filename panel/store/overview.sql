@@ -58,13 +58,24 @@ LEFT JOIN LATERAL (
     FROM gpu_devices d
     LEFT JOIN LATERAL (
         -- A sample ending at the boundary describes time in the preceding minute.
-        SELECT g.gpu_index, g.process_count, g.timestamp AS sampled_at,
-               date_trunc('minute', g.timestamp - interval '1 microsecond', 'UTC') AS window_start
+        SELECT g.gpu_index, g.process_count, g.bucketed, g.timestamp AS detail_time,
+               coalesce(g.sampled_at,g.timestamp) AS sampled_at,
+               g.memory_sampled_at, g.last_memory_used,
+               CASE WHEN g.bucketed THEN g.timestamp
+                    ELSE date_trunc('minute', g.timestamp - interval '1 microsecond', 'UTC') END AS window_start
         FROM gpu_device_samples g
         WHERE g.server_id = s.id AND g.gpu_id = d.id AND g.timestamp <= $3::timestamptz
-        ORDER BY g.timestamp DESC LIMIT 1
+          AND (NOT g.bucketed OR g.timestamp < $3::timestamptz)
+        ORDER BY g.timestamp DESC, g.bucketed DESC LIMIT 1
     ) latest ON true
     LEFT JOIN LATERAL (
+        SELECT m.observed_seconds,
+               m.gpu_utilization_integral / nullif(m.gpu_utilization_seconds,0) AS core_percent,
+               m.memory_utilization_integral / nullif(m.memory_utilization_seconds,0) AS bandwidth_percent,
+               latest.last_memory_used AS memory_used, latest.memory_sampled_at
+        FROM gpu_device_minutes m
+        WHERE latest.bucketed AND m.server_id=s.id AND m.gpu_id=d.id AND m.minute=latest.window_start
+        UNION ALL
         SELECT coalesce(sum(seconds), 0) AS observed_seconds,
                sum(gpu_utilization * seconds) / nullif(sum(seconds) FILTER (WHERE gpu_utilization IS NOT NULL), 0) AS core_percent,
                sum(memory_utilization * seconds) / nullif(sum(seconds) FILTER (WHERE memory_utilization IS NOT NULL), 0) AS bandwidth_percent,
@@ -74,9 +85,9 @@ LEFT JOIN LATERAL (
             SELECT g.timestamp, g.memory_used, g.gpu_utilization, g.memory_utilization,
                    least(g.observed_seconds, extract(epoch FROM (g.timestamp - latest.window_start))::double precision) AS seconds
             FROM gpu_device_samples g
-            WHERE g.server_id = s.id AND g.gpu_id = d.id
+            WHERE NOT latest.bucketed AND NOT g.bucketed AND g.server_id = s.id AND g.gpu_id = d.id
               AND g.timestamp > latest.window_start AND g.timestamp <= latest.window_start + interval '1 minute'
-        ) frames
+        ) frames HAVING NOT latest.bucketed
     ) metrics ON true
     LEFT JOIN LATERAL (
         SELECT coalesce(sum(u.process_count), 0) AS process_count,
@@ -84,11 +95,14 @@ LEFT JOIN LATERAL (
                    ORDER BY u.memory_used DESC NULLS LAST, u.uid) AS users
         FROM (
             SELECT p.uid, count(*) AS process_count,
-                   CASE WHEN count(p.memory_used) = count(*) THEN sum(p.memory_used) END AS memory_used
+                   CASE WHEN latest.bucketed THEN
+                       CASE WHEN count(p.last_memory_used) = count(*) THEN sum(p.last_memory_used) END
+                       WHEN count(p.memory_used) = count(*) THEN sum(p.memory_used) END AS memory_used
             FROM gpu_process_samples p
             WHERE s.last_seen >= $1::timestamptz AND p.server_id = s.id AND p.gpu_id = d.id
-              AND p.timestamp = latest.sampled_at
-              AND p.timestamp > $3::timestamptz - interval '1 minute' AND p.timestamp <= $3::timestamptz
+              AND p.timestamp = latest.detail_time AND p.bucketed = latest.bucketed
+              AND (NOT p.bucketed OR p.present_at_end)
+              AND p.timestamp >= $3::timestamptz - interval '1 minute' AND p.timestamp <= $3::timestamptz
               AND latest.process_count IS DISTINCT FROM 0
             GROUP BY p.uid
         ) u

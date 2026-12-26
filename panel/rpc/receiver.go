@@ -63,7 +63,7 @@ func (r *Receiver) Register(ctx context.Context, id *protocol.Identity) (*protoc
 		r.logger.Error("register Agent", "uuid", id.Uuid, "error", err)
 		return nil, status.Error(codes.Internal, "Agent registration failed")
 	}
-	return &protocol.Registration{ServerId: serverID}, nil
+	return &protocol.Registration{ServerId: serverID, AcceptsProcessWindows: true}, nil
 }
 
 func (r *Receiver) Report(ctx context.Context, batch *protocol.Batch) (*protocol.Receipt, error) {

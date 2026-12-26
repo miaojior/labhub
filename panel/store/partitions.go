@@ -140,6 +140,17 @@ func (s *Store) Maintain(ctx context.Context, now time.Time) error {
 				return err
 			}
 		}
+		for _, rollup := range []aggregate{gpuDeviceRollup, gpuUserRollup, cpuUserRollup} {
+			days := s.config.GPU.DetailDays
+			if rollup.minuteTable == cpuUserRollup.minuteTable {
+				days = s.config.CPU.DetailDays
+			}
+			if days > 0 {
+				if _, err := tx.Exec(ctx, "DELETE FROM "+rollup.minuteTable+" WHERE minute < $1", detailCutoff(now, s.location, days)); err != nil {
+					return err
+				}
+			}
+		}
 		// Program rows are retained while any source may still reference them.
 		// Orphan reclamation is deferred until reference checks can be run without wide scans.
 		_, err = tx.Exec(ctx, "DELETE FROM notifications WHERE last_at < $1", notificationCutoff(now))

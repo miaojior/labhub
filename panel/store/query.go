@@ -138,12 +138,21 @@ func (s *Store) summarySource(p *parameters, q Selection, a aggregate, parts []s
 			continue
 		}
 		sources := make(map[string]string)
+		if a.minuteTable != "" {
+			columns := strings.Replace(strings.Join(a.columns(), ","), ",hour,", ",date_trunc('hour',minute,$1) AS hour,", 1)
+			queries = append(queries, "SELECT "+columns+" FROM "+a.minuteTable+
+				" WHERE "+p.scope("server_id", q.Servers)+" AND "+p.time("minute", part.Start, part.End)+gpuModelFilter)
+		}
 		for _, t := range tables {
 			field := "timestamp"
 			if memory {
 				field = "memory_sample_time"
 			}
 			condition := p.time(field, part.Start, part.End)
+			if a.minuteTable != "" {
+				// New detail rows are already represented in the minute rollup.
+				condition += " AND NOT bucketed"
+			}
 			if memory {
 				// CPU windows are capped at one hour; this extra predicate prunes date partitions.
 				condition += " AND " + p.time("timestamp", part.Start.Add(-time.Hour), part.End.Add(time.Hour))

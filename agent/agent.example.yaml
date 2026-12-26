@@ -16,7 +16,7 @@ network:
   enabled: true
   map_capacity: 65536
   poll_interval: 1s
-  window: 10s
+  window: 60s
   # At deployment, put loopback ranges and this host's own IPv4 addresses in the remote list.
   exclude_remote_addresses: []
   exclude_local_addresses: []

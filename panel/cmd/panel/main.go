@@ -27,6 +27,8 @@ import (
 
 func main() {
 	path := flag.String("config", "panel.yaml", "path to the Panel YAML configuration")
+	compact := flag.Int64("compact-details", 0, "compact legacy detail partitions for this server ID and exit")
+	workers := flag.Int("compact-workers", 1, "number of days to compact concurrently")
 	var level slog.Level
 	flag.TextVar(&level, "log-level", slog.LevelInfo, "log level: DEBUG, INFO, WARN, or ERROR")
 	flag.Parse()
@@ -35,7 +37,14 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	cfg, err := config.Load(*path)
-	if err == nil {
+	if err == nil && *compact != 0 {
+		var db *store.Store
+		db, err = store.Open(ctx, cfg)
+		if err == nil {
+			err = db.CompactDetails(ctx, *compact, *workers)
+			db.Close()
+		}
+	} else if err == nil {
 		err = run(ctx, cfg, logger)
 	}
 	if err != nil {

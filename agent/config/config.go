@@ -82,7 +82,7 @@ func Load(path string) (Config, error) {
 	cfg.Network.Enabled, cfg.GPU.Enabled, cfg.CPU.Enabled, cfg.Disk.Enabled = true, true, true, true
 	cfg.Filesystems.Enabled = true
 	cfg.Network.MapCapacity = 65536
-	cfg.Network.PollInterval, cfg.Network.Window = config.Duration(time.Second), config.Duration(10*time.Second)
+	cfg.Network.PollInterval, cfg.Network.Window = config.Duration(time.Second), config.Duration(time.Minute)
 	cfg.GPU.Interval = config.Duration(time.Second)
 	cfg.CPU.Interval, cfg.CPU.Window, cfg.CPU.PSSInterval = config.Duration(time.Second), config.Duration(time.Minute), config.Duration(time.Minute)
 	cfg.Disk.SnapshotInterval, cfg.Disk.DebounceInterval = config.Duration(time.Minute), config.Duration(2*time.Second)
@@ -95,6 +95,8 @@ func Load(path string) (Config, error) {
 	if err := cfg.validate(); err != nil {
 		return cfg, err
 	}
+	// Existing installations may still specify the old ten-second window.
+	cfg.Network.Window = max(cfg.Network.Window, config.Duration(time.Minute))
 	var err error
 	if cfg.UUID == "" {
 		cfg.UUID, err = persistUUID(path)

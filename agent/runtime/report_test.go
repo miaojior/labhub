@@ -25,7 +25,7 @@ type recordingTelemetry struct {
 }
 
 func (r recordingTelemetry) Register(context.Context, *protocol.Identity, ...grpc.CallOption) (*protocol.Registration, error) {
-	return &protocol.Registration{ServerId: 1}, nil
+	return &protocol.Registration{ServerId: 1, AcceptsProcessWindows: true}, nil
 }
 
 func (r recordingTelemetry) Report(_ context.Context, b *protocol.Batch, _ ...grpc.CallOption) (*protocol.Receipt, error) {
