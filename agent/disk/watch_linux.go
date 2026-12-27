@@ -52,14 +52,16 @@ type watcher struct {
 	logf  func(string, ...any)
 	issue func(alert.Code)
 
-	mu      sync.Mutex
-	byHome  map[string]map[string]registration
-	byWD    map[int]map[watchTarget]struct{}
-	pending map[watchTarget]scanMode
-	window  eventWindow
-	round   uint64
-	failed  bool
-	ignored map[string]bool
+	mu          sync.Mutex
+	byHome      map[string]map[string]registration
+	byWD        map[int]map[watchTarget]struct{}
+	pending     map[watchTarget]scanMode
+	window      eventWindow
+	round       uint64
+	failed      bool
+	ignored     map[string]bool
+	diagnostics *eventReport // guarded by mu, nil outside an INFO session
+	reports     chan *eventReport
 
 	// Only the serial scanner advances generations and changes these counts.
 	generation uint64
@@ -77,6 +79,7 @@ func startWatcher(logf func(string, ...any), issue func(alert.Code), ignored map
 		byHome:  make(map[string]map[string]registration),
 		byWD:    make(map[int]map[watchTarget]struct{}),
 		pending: make(map[watchTarget]scanMode),
+		reports: make(chan *eventReport, 4),
 		logf:    logf,
 		issue:   issue,
 		ignored: ignored,
@@ -183,6 +186,7 @@ func (w *watcher) discardPath(home, path string) {
 func (w *watcher) drain() (map[watchTarget]scanMode, eventWindow) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
+	w.rotateReport("drain")
 	w.round++
 	paths, window := w.pending, w.window
 	w.pending, w.window = make(map[watchTarget]scanMode), eventWindow{}
@@ -270,7 +274,7 @@ func (w *watcher) record(wd int, mask uint32, name string) {
 		if mask&unix.IN_IGNORED != 0 {
 			delete(w.byHome[registered.home], registered.path)
 		}
-		if w.window.firstLoss != "" {
+		if w.window.firstLoss != "" && w.diagnostics == nil {
 			continue
 		}
 		target := registered
@@ -281,6 +285,13 @@ func (w *watcher) record(wd int, mask uint32, name string) {
 			continue
 		}
 		previous, exists := w.pending[target]
+		if w.diagnostics != nil {
+			admitted := w.window.firstLoss == "" && !exists && len(w.pending) < maxPendingPaths
+			w.diagnostics.record(registered, mask, admitted, name != "")
+		}
+		if w.window.firstLoss != "" {
+			continue
+		}
 		if !exists && len(w.pending) >= maxPendingPaths {
 			w.window.pathOverflows++
 			w.eventsLost("pending_path_limit")
@@ -301,6 +312,7 @@ func (w *watcher) record(wd int, mask uint32, name string) {
 func (w *watcher) eventsLost(reason string) {
 	if w.window.firstLoss == "" {
 		w.window.firstLoss = reason
+		w.rotateReport(reason)
 		w.reportIssue(alert.FileEventsLost)
 		clear(w.pending)
 	}

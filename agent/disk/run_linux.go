@@ -64,6 +64,7 @@ type collector struct {
 	fsRoot   inode
 	homes    map[string]*homeState
 	users    []homeAccount
+	progress scanProgress
 }
 
 // Run performs all filesystem scans on a single low-priority thread. Results
@@ -100,6 +101,8 @@ func Run(ctx context.Context, cfg Config, accounts func(context.Context) ([]Acco
 	watcher := startWatcher(cfg.Logf, cfg.reportIssue, ignored)
 	defer watcher.close()
 	c := &collector{ctx: ctx, cfg: cfg, accounts: accounts, emit: emit, watcher: watcher, index: index, fsRoot: root.id, homes: make(map[string]*homeState)}
+	stopDiagnostics := c.startDiagnostics()
+	defer stopDiagnostics()
 	done := make(chan struct{})
 	go func() { defer close(done); c.scanLoop() }()
 	<-ctx.Done()
