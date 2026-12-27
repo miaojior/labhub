@@ -259,9 +259,11 @@ func (c *collector) scan(paths map[watchTarget]scanMode, full bool) {
 }
 
 func (c *collector) scanHome(root string, paths []string, full bool) (int64, bool, error) {
+	c.progress.start(root)
+	defer c.progress.start("")
 	fd, err := openHome(root)
 	if err != nil {
-		return 0, false, err
+		return 0, false, fmt.Errorf("open home: %w", err)
 	}
 	defer unix.Close(fd)
 	info, err := readStatus(fd, ".")
@@ -271,12 +273,15 @@ func (c *collector) scanHome(root string, paths []string, full bool) (int64, boo
 	if info.id == c.fsRoot {
 		return 0, false, errors.New("home resolves to filesystem root")
 	}
-	s := scanner{ctx: c.ctx, home: root, root: info, watcher: c.watcher}
+	s := scanner{ctx: c.ctx, home: root, root: info, watcher: c.watcher, progress: &c.progress}
+	c.progress.update("index_begin", "", 0)
 	tx, err := c.index.Begin()
 	if err != nil {
 		return 0, false, err
 	}
 	defer tx.Rollback()
+	var staleEvents int
+	var missingExample string
 	if full {
 		// Mark live registrations as we traverse, without tearing down the
 		// existing watches or opening a blind spot during calibration.
@@ -287,31 +292,51 @@ func (c *collector) scanHome(root string, paths []string, full bool) (int64, boo
 		if err := s.scanEntry(tx, fd, ".", "."); err != nil {
 			return 0, false, err
 		}
+		c.progress.update("index_cleanup", "", s.entries)
 		if err := tx.finishRescan(c.ctx, root); err != nil {
 			return 0, false, err
 		}
 	} else {
 		slices.Sort(paths)
 		refreshed := make(map[string]bool)
-		for _, path := range paths {
-			if path == "." {
+		var missingPrefix string
+		for i, requested := range paths {
+			c.progress.update("incremental", filepath.Dir(requested), s.entries)
+			if requested == "." {
 				err = errors.New("root changed, full scan required")
 				break
 			}
-			if filepath.IsAbs(path) || path == ".." || strings.HasPrefix(path, "../") {
-				err = fmt.Errorf("invalid event path %q", path)
+			if !filepath.IsLocal(requested) || filepath.Clean(requested) != requested {
+				err = fmt.Errorf("invalid event path %q", requested)
 				break
 			}
-			parentFD, name, openErr := s.openParent(fd, path)
+			// Sorted descendants of an already removed subtree need no more work.
+			if missingPrefix != "" && strings.HasPrefix(requested, missingPrefix) {
+				staleEvents++
+				missingExample = strings.TrimSuffix(missingPrefix, "/")
+				continue
+			}
+			parentFD, path, openErr := s.openParent(fd, requested)
 			if openErr != nil {
+				if c.watcher.diagnosticsEnabled() {
+					c.cfg.Infof("disk: info failure home=%q stage=open_parent parent=%q component=%q change=%d/%d error=%q", root, filepath.Dir(requested), path, i+1, len(paths), openErr)
+				}
 				err = openErr
 				break
 			}
+			name := filepath.Base(path)
 			status, present, statusErr := s.status(parentFD, name, path)
 			if statusErr != nil {
 				unix.Close(parentFD)
 				err = statusErr
 				break
+			}
+			if path != requested {
+				staleEvents++
+				missingExample = path
+			}
+			if !present {
+				missingPrefix = path + "/"
 			}
 			if !present || !status.isDir {
 				c.watcher.discardPath(root, path)
@@ -333,14 +358,20 @@ func (c *collector) scanHome(root string, paths []string, full bool) (int64, boo
 	if err != nil {
 		return 0, false, err
 	}
+	c.progress.update("index_total", "", s.entries)
 	total, err := tx.total(root)
 	if err != nil {
 		return 0, false, err
 	}
+	c.progress.update("index_commit", "", s.entries)
 	if err := tx.Commit(); err != nil {
 		return 0, false, err
 	}
+	if staleEvents > 0 && c.watcher.diagnosticsEnabled() {
+		c.cfg.Infof("disk: info reconciled home=%q stale_events=%d component=%q round=%d", root, staleEvents, missingExample, c.watcher.round)
+	}
 	if full {
+		c.progress.update("prune", "", s.entries)
 		c.watcher.prune(root, func(_ string, reg registration) bool {
 			return reg.generation != c.watcher.generation
 		})

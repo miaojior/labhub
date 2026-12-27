@@ -3,6 +3,7 @@ package disk
 import (
 	"context"
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -37,6 +38,57 @@ func calibrate(t *testing.T, c *collector, home string) int64 {
 		t.Fatal("incomplete watch coverage")
 	}
 	return total
+}
+
+func TestIncrementalMissingParent(t *testing.T) {
+	for _, operation := range []string{"deleted", "moved", "parent-event-first"} {
+		t.Run(operation, func(t *testing.T) {
+			c := testDiskCollector(t)
+			home := t.TempDir()
+			parent := filepath.Join(home, "run")
+			old := filepath.Join(parent, "checkpoint")
+			nested := filepath.Join(old, "snapshots")
+			sibling := old + "-keep"
+			later := filepath.Join(home, "z")
+			must(t, os.MkdirAll(nested, 0700))
+			must(t, os.Mkdir(sibling, 0700))
+			must(t, os.WriteFile(filepath.Join(nested, "data"), make([]byte, 8192), 0600))
+			calibrate(t, c, home)
+
+			if operation == "moved" {
+				must(t, os.Rename(old, filepath.Join(t.TempDir(), "elsewhere")))
+			} else {
+				must(t, os.RemoveAll(old))
+			}
+			must(t, os.WriteFile(later, make([]byte, 16384), 0600))
+			paths := []string{"run/checkpoint/snapshots/data", "run/checkpoint/metadata", "z"}
+			if operation == "parent-event-first" {
+				paths = append(paths, "run/checkpoint")
+			}
+			total, deficit, err := c.scanHome(home, paths, false)
+			must(t, err)
+			if want := allocated(t, home, parent, sibling, later); deficit || total != want {
+				t.Fatalf("incremental total=%d, want %d, deficit=%t", total, want, deficit)
+			}
+			var rows int
+			must(t, c.index.db.QueryRow("SELECT COUNT(*) FROM entries WHERE home=?", []byte(home)).Scan(&rows))
+			watches, _, loss := c.watcher.state()
+			if rows != 4 || watches != 3 || loss != "" {
+				t.Fatalf("index rows=%d watches=%d loss=%q", rows, watches, loss)
+			}
+		})
+	}
+}
+
+func TestIncrementalDoesNotFollowReplacedParent(t *testing.T) {
+	c := testDiskCollector(t)
+	home := t.TempDir()
+	calibrate(t, c, home)
+	must(t, os.Symlink(t.TempDir(), filepath.Join(home, "link")))
+	_, _, err := c.scanHome(home, []string{"link/file"}, false)
+	if !errors.Is(err, unix.ENOTDIR) && !errors.Is(err, unix.ELOOP) {
+		t.Fatalf("expected an unsafe parent error, got %v", err)
+	}
 }
 
 func TestCalibrationKeepsLiveWatches(t *testing.T) {

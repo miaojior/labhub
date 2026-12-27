@@ -266,3 +266,24 @@ journalctl -u icps-agent.service --since '24 hours ago' -o short-iso-precise --n
 | `malformed_event` | `malformed` | 读取的事件头或事件体不完整。检查同一进程的读取异常。 |
 
 各计数反映 Agent 收到的标志或触发的保护动作，实际遗漏文件数未知。目录监听添加失败请单独查 `incomplete inotify coverage`。Panel 继续合并显示 `file_events_lost`。
+
+#### 临时开启磁盘 INFO 诊断
+
+适用于带有 `agent/disk/diagnostics_linux.go` 的 Linux Agent。USR1 在线开启 24 小时，每次再次发送会延长时限；USR2 提前关闭。进程重启也会关闭。诊断只写 Agent 本机 journald，不改变采集、上报或扫描周期。
+
+```sh
+systemctl kill --kill-who=main --signal=USR1 icps-agent.service
+journalctl -u icps-agent.service --since '10 minutes ago' -o cat -f | grep --line-buffered -E 'disk: (info |round |file events lost|scan home .*failed)'
+```
+
+看到 `disk: info enabled` 后开始计数。按 Ctrl+C 结束查看。提前关闭时发送 USR2，并确认 `disk: info disabled`。分享日志前清理实际用户及目录名。
+
+| 诊断行 | 读数 |
+| --- | --- |
+| `info window` | 每分钟输出事件数、去重后新路径数、待处理路径、监听数和丢失原因。丢失后至队列被取走期间仍统计事件，但不再接收路径。 |
+| `info activity` | 按家目录及目录前缀列事件、创建、删除、移动、修改、关闭写入和属性变化计数。家目录汇总与子目录不可直接相加。 |
+| `info scan` | 显示正在扫描的家目录、阶段、耗时、已访问条目数和目录前缀。每 256 项更新一次。 |
+| `info failure` | 打开增量扫描父目录失败时记录变更序号、父路径、失败组件和错误。 |
+| `info reconciled` | 已清理消失目录的索引和监听并提交该家目录。按轮次核对 `scanned home` 与 Panel 容量时间。 |
+
+增量扫描遇到已删除或移走的祖先目录时，从仍可访问的上一级检查首个缺失组件，清理该子树后继续处理其他变化。符号链接替换、权限及 I/O 异常仍会保留失败通知。

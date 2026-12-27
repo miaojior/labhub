@@ -92,6 +92,8 @@ type scanner struct {
 	watcher    *watcher
 	watchError error
 	mounts     map[string]struct{}
+	progress   *scanProgress
+	entries    int
 }
 
 func (s *scanner) status(parentFD int, name, relative string) (fileStatus, bool, error) {
@@ -129,6 +131,10 @@ func (s *scanner) status(parentFD int, name, relative string) (fileStatus, bool,
 // descriptors and a small directory batch bound memory independently of the
 // number of files. The caller owns the transaction and rolls it back on error.
 func (s *scanner) scanEntry(tx *indexTransaction, parentFD int, name, relative string) error {
+	if s.progress != nil && s.entries%256 == 0 {
+		s.progress.update("walk", filepath.Dir(relative), s.entries)
+	}
+	s.entries++
 	if err := s.ctx.Err(); err != nil {
 		return err
 	}
@@ -181,27 +187,30 @@ func (s *scanner) scanEntry(tx *indexTransaction, parentFD int, name, relative s
 	return tx.put(s.home, relative, value.id, value.bytes)
 }
 
-// openParent never follows a symlink in a changed path. Any changed or missing
-// ancestor causes a full home rescan on the next cycle.
+// openParent returns a checked parent fd and the relative path to reconcile.
+// If an ancestor vanished, reconcile that component from its still-open parent.
+// Keep symlink, mount boundary and other lookup failures fatal.
 func (s *scanner) openParent(rootFD int, relative string) (int, string, error) {
 	parent := filepath.Dir(relative)
-	name := filepath.Base(relative)
 	fd, err := unix.Dup(rootFD)
 	if err != nil {
 		return -1, "", err
 	}
 	if parent == "." {
-		return fd, name, nil
+		return fd, relative, nil
 	}
 	current := "."
 	for _, part := range strings.Split(parent, "/") {
+		current = filepath.Join(current, part)
 		next, openErr := unix.Openat(fd, part, dirFlags, 0)
+		if errors.Is(openErr, unix.ENOENT) {
+			return fd, current, nil
+		}
 		unix.Close(fd)
 		if openErr != nil {
-			return -1, "", openErr
+			return -1, current, fmt.Errorf("open parent: %w", openErr)
 		}
 		fd = next
-		current = filepath.Join(current, part)
 		// Check every component so an intermediate mount cannot be crossed.
 		info, present, statusErr := s.status(fd, ".", current)
 		if statusErr != nil || !present || !info.isDir {
@@ -209,10 +218,10 @@ func (s *scanner) openParent(rootFD int, relative string) (int, string, error) {
 			if statusErr == nil {
 				statusErr = fmt.Errorf("invalid parent %q", current)
 			}
-			return -1, "", statusErr
+			return -1, current, statusErr
 		}
 	}
-	return fd, name, nil
+	return fd, relative, nil
 }
 
 // scanShallow refreshes sibling metadata to catch writes through hard links
