@@ -117,7 +117,7 @@ func TestShallowDirectoryReconcilesDeletedAndNewSubtrees(t *testing.T) {
 	must(t, os.WriteFile(filepath.Join(newTree, "data"), make([]byte, 8192), 0600))
 	total, deficit, err := c.scanHome(home, tasks("."), false)
 	must(t, err)
-	if want := allocated(t, home, filepath.Join(newTree, "data")); deficit || total != want {
+	if want := allocated(t, home, filepath.Dir(newTree), newTree, filepath.Join(newTree, "data")); deficit || total != want {
 		t.Fatalf("shallow reconciliation total=%d, want %d, deficit=%t", total, want, deficit)
 	}
 	var stale int
