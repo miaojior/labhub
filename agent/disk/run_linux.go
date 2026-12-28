@@ -153,8 +153,8 @@ func (c *collector) runRound(trigger string) {
 	} else if c.watcher.unavailable() {
 		trigger = "watcher_unavailable"
 	}
-	c.cfg.Infof("disk: round started round=%d trigger=%s pending=%d pending_peak=%d events=%d ignored=%d kernel_overflows=%d path_overflows=%d malformed=%d",
-		c.watcher.round, trigger, len(paths), window.peak, window.events, window.ignored, window.kernelOverflows, window.pathOverflows, window.malformed)
+	c.cfg.Infof("disk: round started round=%d trigger=%s pending=%d pending_peak=%d events=%d ignored=%d kernel_overflows=%d coalesced_homes=%d malformed=%d",
+		c.watcher.round, trigger, len(paths), window.peak, window.events, window.ignored, window.kernelOverflows, window.coalescedHomes, window.malformed)
 	c.scan(paths, trigger != "incremental")
 	after := c.watcher.stats
 	watches, pending, loss := c.watcher.state()
@@ -210,9 +210,12 @@ func (c *collector) reloadAccounts() {
 }
 
 func (c *collector) scan(paths map[watchTarget]scanMode, full bool) {
-	byHome := make(map[string][]string)
-	for target := range paths {
-		byHome[target.home] = append(byHome[target.home], target.path)
+	byHome := make(map[string]map[string]scanMode)
+	for target, mode := range paths {
+		if byHome[target.home] == nil {
+			byHome[target.home] = make(map[string]scanMode)
+		}
+		byHome[target.home][target.path] = mode
 	}
 	visited := make(map[string]bool)
 	for _, user := range c.users {
@@ -222,8 +225,9 @@ func (c *collector) scan(paths map[watchTarget]scanMode, full bool) {
 		}
 		visited[root] = true
 		home := c.homes[root]
-		rebuild := full || home.needsFull || home.watchDeficit
 		changed := byHome[root]
+		_, coalesced := changed["."]
+		rebuild := full || home.needsFull || home.watchDeficit || coalesced && changed["."] == recursive
 		if !rebuild && len(changed) == 0 {
 			continue
 		}
@@ -258,7 +262,7 @@ func (c *collector) scan(paths map[watchTarget]scanMode, full bool) {
 	}
 }
 
-func (c *collector) scanHome(root string, paths []string, full bool) (int64, bool, error) {
+func (c *collector) scanHome(root string, paths map[string]scanMode, full bool) (int64, bool, error) {
 	c.progress.start(root)
 	defer c.progress.start("")
 	fd, err := openHome(root)
@@ -297,14 +301,26 @@ func (c *collector) scanHome(root string, paths []string, full bool) (int64, boo
 			return 0, false, err
 		}
 	} else {
-		slices.Sort(paths)
+		ordered := make([]string, 0, len(paths))
+		for path := range paths {
+			ordered = append(ordered, path)
+		}
+		slices.Sort(ordered)
 		refreshed := make(map[string]bool)
 		var missingPrefix string
-		for i, requested := range paths {
-			c.progress.update("incremental", filepath.Dir(requested), s.entries)
+		for i, requested := range ordered {
+			mode := paths[requested]
+			c.progress.update("incremental", requested, s.entries)
 			if requested == "." {
-				err = errors.New("root changed, full scan required")
-				break
+				if mode == recursive {
+					err = errors.New("recursive root task must be handled as a full scan")
+					break
+				}
+				err = s.scanShallow(tx, fd, ".")
+				if err != nil {
+					break
+				}
+				continue
 			}
 			if !filepath.IsLocal(requested) || filepath.Clean(requested) != requested {
 				err = fmt.Errorf("invalid event path %q", requested)
@@ -341,8 +357,25 @@ func (c *collector) scanHome(root string, paths []string, full bool) (int64, boo
 			if !present || !status.isDir {
 				c.watcher.discardPath(root, path)
 			}
-			if err = tx.removeTree(root, path); err == nil && present {
-				err = s.scanEntry(tx, parentFD, name, path)
+			if mode == recursive || !present || !status.isDir {
+				if err = tx.removeTree(root, path); err == nil && present {
+					err = s.scanEntry(tx, parentFD, name, path)
+				}
+			} else {
+				dirFD, openErr := unix.Openat(parentFD, name, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
+				if openErr != nil {
+					err = openErr
+				} else {
+					opened, statusErr := readStatus(dirFD, ".")
+					if statusErr != nil {
+						err = statusErr
+					} else if opened.id != status.id {
+						err = fmt.Errorf("directory %q changed during shallow scan", path)
+					} else {
+						err = s.scanShallow(tx, dirFD, path)
+					}
+					unix.Close(dirFD)
+				}
 			}
 			parent := filepath.Dir(path)
 			if err == nil && !refreshed[parent] {

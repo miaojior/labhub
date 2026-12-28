@@ -243,8 +243,7 @@ export interface NotificationRow {
   component: string;
   code: string;
   severity: NotificationSeverity;
-  first_at: string;
-  last_at: string;
+  occurred_at: string;
 }
 
 export interface TimeQueryParams {

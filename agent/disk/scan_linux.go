@@ -227,6 +227,10 @@ func (s *scanner) openParent(rootFD int, relative string) (int, string, error) {
 // scanShallow refreshes sibling metadata to catch writes through hard links
 // outside the watched tree when some other event marked this directory dirty.
 func (s *scanner) scanShallow(tx *indexTransaction, dirFD int, relative string) error {
+	indexed, err := tx.directChildren(s.home, relative)
+	if err != nil {
+		return err
+	}
 	fd, err := unix.Openat(dirFD, ".", unix.O_RDONLY|unix.O_DIRECTORY|unix.O_CLOEXEC, 0)
 	if err != nil {
 		return err
@@ -248,13 +252,39 @@ func (s *scanner) scanShallow(tx *indexTransaction, dirFD int, relative string) 
 			if err != nil {
 				return err
 			}
-			if present {
-				if err := tx.put(s.home, path, info.id, info.bytes); err != nil {
+			oldID, existed := indexed[path]
+			delete(indexed, path)
+			if !present {
+				if existed {
+					s.watcher.discardPath(s.home, path)
+					if err := tx.removeTree(s.home, path); err != nil {
+						return err
+					}
+				}
+				continue
+			}
+			if existed && oldID != info.id {
+				s.watcher.discardPath(s.home, path)
+				if err := tx.removeTree(s.home, path); err != nil {
 					return err
 				}
+				existed = false
+			}
+			if info.isDir && !existed {
+				if err := s.scanEntry(tx, fd, name, path); err != nil {
+					return err
+				}
+			} else if err := tx.put(s.home, path, info.id, info.bytes); err != nil {
+				return err
 			}
 		}
 		if errors.Is(listErr, io.EOF) {
+			for path := range indexed {
+				s.watcher.discardPath(s.home, path)
+				if err := tx.removeTree(s.home, path); err != nil {
+					return err
+				}
+			}
 			return nil
 		}
 		if listErr != nil {

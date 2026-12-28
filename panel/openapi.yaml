@@ -60,9 +60,9 @@ paths:
       operationId: listNotifications
       summary: List Panel notifications
       description: |
-        Up to one row per source, optional server, component, and code, ordered
-        by last occurrence descending. Rows expire 30 days after their last
-        occurrence. A row records a past observation. Filtering by server
+        Each distinct notification occurrence has its own row, ordered by
+        occurrence time descending. Agent retries with the same occurrence ID
+        are idempotent. Rows expire 30 days after their occurrence. A row records a past observation. Filtering by server
         excludes global notifications.
       parameters:
         - $ref: '#/components/parameters/server_id'
@@ -81,7 +81,7 @@ paths:
                     type: array
                     items:
                       type: object
-                      required: [id, source, server_id, display_name, component, code, severity, first_at, last_at]
+                      required: [id, source, server_id, display_name, component, code, severity, occurred_at]
                       properties:
                         id: {type: string, pattern: '^[0-9]+$'}
                         source: {type: string, examples: [agent, panel]}
@@ -90,8 +90,7 @@ paths:
                         component: {type: string}
                         code: {type: string}
                         severity: {type: string, enum: [warning, error]}
-                        first_at: {type: string, format: date-time}
-                        last_at: {type: string, format: date-time}
+                        occurred_at: {type: string, format: date-time}
                   next_offset: {type: integer, minimum: 0}
         '400': {$ref: '#/components/responses/Error'}
         '500': {$ref: '#/components/responses/Error'}

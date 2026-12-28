@@ -208,8 +208,9 @@ message FilesystemSnapshot {
 message AgentAlert {
   string component = 1;
   string code = 2;
-  int64 first_at_ns = 3;
-  int64 last_at_ns = 4;
+  int64 occurred_at_ns = 3;
+  reserved 4;
+  string occurrence_id = 5;
 }
 
 message Batch {

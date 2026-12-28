@@ -216,6 +216,8 @@ Nginx 只读挂载 `dist/wiki`，更新后直接检查中英文页面。此命�
 
 归档读取检查通过后，在隔离库试恢复并核对关键数据。更换代码版本，重复第 2 节构建和静态文件复制，复用原配置执行 `hub up -d --build` 和 `hub restart web`。Panel 会自动执行待应用的 SQL 迁移。检查日志、健康接口和数据库后再逐台更新 Agent。
 
+从 v0.3.2 或更早版本升级到 v0.3.3 时，先升级 Panel 和 WebUI。旧 Panel 会拒收新版 Agent 携带告警的批次。确认迁移 006 和 007 已完成，检查 `GET /api/v1/notifications` 返回的通知使用 `occurred_at`。历史记录取原 `last_at` 回填，过去已合并的多次告警只能保留最后一次的时间。再逐台升级 Agent，保留原 UUID、配置和磁盘索引。
+
 ```bash
 sudo install -m 0755 dist/icps-agent /usr/local/bin/icps-agent.new
 sudo mv -f /usr/local/bin/icps-agent.new /usr/local/bin/icps-agent
@@ -262,10 +264,11 @@ journalctl -u icps-agent.service --since '24 hours ago' -o short-iso-precise --n
 | 首次原因 | 窗口计数 | 排查方向 |
 | --- | --- | --- |
 | `kernel_queue_overflow` | `kernel_overflows` | 内核发出的队列溢出标志次数。对照 `ignored`、主动移除数和 `fs.inotify.max_queued_events`。 |
-| `pending_path_limit` | `path_overflows` | 去重后新增路径会超过 65,536 项。检查积压峰值和两轮间隔。 |
 | `malformed_event` | `malformed` | 读取的事件头或事件体不完整。检查同一进程的读取异常。 |
 
-各计数反映 Agent 收到的标志或触发的保护动作，实际遗漏文件数未知。目录监听添加失败请单独查 `incomplete inotify coverage`。Panel 继续合并显示 `file_events_lost`。
+`coalesced_homes` 统计待处理路径达到预算后合并为整户校准的次数。只有受影响的家目录需要重新扫描。内核队列溢出或事件格式异常仍会触发全量校准。目录监听添加失败请单独查 `incomplete inotify coverage`。
+
+通知中心逐条显示每次上报的 `file_events_lost`，同一事件的重试按事件 ID 去重。一个窗口内的具体溢出次数请查看 Agent 日志中的 `kernel_overflows`。
 
 #### 临时开启磁盘 INFO 诊断
 

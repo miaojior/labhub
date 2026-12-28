@@ -18,6 +18,32 @@ type indexTransaction struct {
 	seen   *sql.Stmt
 }
 
+func (t *indexTransaction) directChildren(home, parent string) (map[string]inode, error) {
+	children := make(map[string]inode)
+	var rows *sql.Rows
+	var err error
+	if parent == "." {
+		rows, err = t.tx.Query(`SELECT path,device,inode FROM entries WHERE home=? AND path<>x'2e' AND instr(path, x'2f')=0`, []byte(home))
+	} else {
+		lower, upper := []byte(parent+"/"), []byte(parent+"0")
+		rows, err = t.tx.Query(`SELECT path,device,inode FROM entries WHERE home=? AND path>=? AND path<? AND instr(substr(path,?), x'2f')=0`, []byte(home), lower, upper, len(lower)+1)
+	}
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var raw []byte
+		var device, number int64
+		if err := rows.Scan(&raw, &device, &number); err != nil {
+			return nil, err
+		}
+		path := string(raw)
+		children[path] = inode{uint64(device), uint64(number)}
+	}
+	return children, rows.Err()
+}
+
 func openPersistentIndex(path string) (*persistentIndex, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
 		return nil, err

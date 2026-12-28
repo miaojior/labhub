@@ -53,8 +53,7 @@ const SYNTHETIC_NOTIFICATIONS_PAGE_1: NotificationRow[] = [
     component: 'disk',
     code: 'inotify_watch_limit',
     severity: 'warning',
-    first_at: '2026-12-07T03:00:00Z',
-    last_at: '2026-12-07T03:05:00Z',
+    occurred_at: '2026-12-07T03:05:00Z',
   },
   {
     id: '43',
@@ -64,8 +63,7 @@ const SYNTHETIC_NOTIFICATIONS_PAGE_1: NotificationRow[] = [
     component: 'archive',
     code: 'archive_failed',
     severity: 'error',
-    first_at: '2026-12-07T02:10:00Z',
-    last_at: '2026-12-07T02:20:00Z',
+    occurred_at: '2026-12-07T02:20:00Z',
   },
   {
     id: '44',
@@ -75,8 +73,7 @@ const SYNTHETIC_NOTIFICATIONS_PAGE_1: NotificationRow[] = [
     component: 'custom_sensor',
     code: 'future_alert_code',
     severity: 'warning',
-    first_at: '2026-12-07T01:00:00Z',
-    last_at: '2026-12-07T01:30:00Z',
+    occurred_at: '2026-12-07T01:30:00Z',
   },
 ];
 
@@ -89,8 +86,7 @@ const SYNTHETIC_NOTIFICATIONS_PAGE_2: NotificationRow[] = [
     component: 'reporting',
     code: 'batch_dropped',
     severity: 'warning',
-    first_at: '2026-12-06T20:00:00Z',
-    last_at: '2026-12-06T20:15:00Z',
+    occurred_at: '2026-12-06T20:15:00Z',
   },
 ];
 
@@ -237,9 +233,12 @@ describe('Panel Notification Center (header bell, drawer, and /notifications pag
     expect(within(table).getByText('目录监听配额用尽，部分目录需要全量校准')).toBeInTheDocument();
     expect(within(table).getByText('监控数据归档失败')).toBeInTheDocument();
     expect(within(table).getByText('future_alert_code')).toBeInTheDocument();
-    // Beijing timestamps: 03:00:00Z -> 11:00:00, 03:05:00Z -> 11:05:00
-    expect(within(table).getByText('2026-12-07 11:00:00')).toBeInTheDocument();
+    // Each occurrence shows its latest recorded time: 03:05:00Z -> 11:05:00.
+    expect(
+      within(table).getByRole('columnheader', { name: '发生时间（北京时间）' }),
+    ).toBeInTheDocument();
     expect(within(table).getByText('2026-12-07 11:05:00')).toBeInTheDocument();
+    expect(within(table).queryByText('2026-12-07 11:00:00')).not.toBeInTheDocument();
     expect(screen.getByTestId('notifications-historical-notice')).toHaveTextContent(
       '记录存在代表某个事件曾经发生',
     );
@@ -284,6 +283,9 @@ describe('Panel Notification Center (header bell, drawer, and /notifications pag
     ).toBeInTheDocument();
     const enTable = screen.getByTestId('notifications-table');
     expect(within(enTable).getByRole('columnheader', { name: 'Source' })).toBeInTheDocument();
+    expect(
+      within(enTable).getByRole('columnheader', { name: 'Occurred (Beijing Time)' }),
+    ).toBeInTheDocument();
     expect(within(enTable).getByText('Panel')).toBeInTheDocument();
     expect(within(enTable).getByText('Global')).toBeInTheDocument();
     expect(within(enTable).getByText('custom_watcher')).toBeInTheDocument();

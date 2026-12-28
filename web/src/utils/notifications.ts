@@ -180,7 +180,7 @@ export function getNotificationRowKey(row: NotificationRow): string {
   if (id) {
     return id;
   }
-  return `${row.source}:${row.server_id ?? 'global'}:${row.component}:${row.code}:${row.last_at}`;
+  return `${row.source}:${row.server_id ?? 'global'}:${row.component}:${row.code}:${row.occurred_at}`;
 }
 
 export function isNotificationsEndpointUnavailable(error: unknown): boolean {

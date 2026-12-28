@@ -40,6 +40,14 @@ func calibrate(t *testing.T, c *collector, home string) int64 {
 	return total
 }
 
+func tasks(paths ...string) map[string]scanMode {
+	out := make(map[string]scanMode, len(paths))
+	for _, path := range paths {
+		out[path] = shallowDirectory
+	}
+	return out
+}
+
 func TestIncrementalMissingParent(t *testing.T) {
 	for _, operation := range []string{"deleted", "moved", "parent-event-first"} {
 		t.Run(operation, func(t *testing.T) {
@@ -65,7 +73,11 @@ func TestIncrementalMissingParent(t *testing.T) {
 			if operation == "parent-event-first" {
 				paths = append(paths, "run/checkpoint")
 			}
-			total, deficit, err := c.scanHome(home, paths, false)
+			changed := make(map[string]scanMode, len(paths))
+			for _, path := range paths {
+				changed[path] = shallowDirectory
+			}
+			total, deficit, err := c.scanHome(home, changed, false)
 			must(t, err)
 			if want := allocated(t, home, parent, sibling, later); deficit || total != want {
 				t.Fatalf("incremental total=%d, want %d, deficit=%t", total, want, deficit)
@@ -85,9 +97,33 @@ func TestIncrementalDoesNotFollowReplacedParent(t *testing.T) {
 	home := t.TempDir()
 	calibrate(t, c, home)
 	must(t, os.Symlink(t.TempDir(), filepath.Join(home, "link")))
-	_, _, err := c.scanHome(home, []string{"link/file"}, false)
+	_, _, err := c.scanHome(home, tasks("link/subdir"), false)
 	if !errors.Is(err, unix.ENOTDIR) && !errors.Is(err, unix.ELOOP) {
 		t.Fatalf("expected an unsafe parent error, got %v", err)
+	}
+}
+
+func TestShallowDirectoryReconcilesDeletedAndNewSubtrees(t *testing.T) {
+	c := testDiskCollector(t)
+	home := t.TempDir()
+	old := filepath.Join(home, "old")
+	newTree := filepath.Join(home, "new", "nested")
+	must(t, os.Mkdir(old, 0700))
+	must(t, os.WriteFile(filepath.Join(home, "gone"), make([]byte, 4096), 0600))
+	calibrate(t, c, home)
+	must(t, os.RemoveAll(old))
+	must(t, os.Remove(filepath.Join(home, "gone")))
+	must(t, os.MkdirAll(newTree, 0700))
+	must(t, os.WriteFile(filepath.Join(newTree, "data"), make([]byte, 8192), 0600))
+	total, deficit, err := c.scanHome(home, tasks("."), false)
+	must(t, err)
+	if want := allocated(t, home, filepath.Join(newTree, "data")); deficit || total != want {
+		t.Fatalf("shallow reconciliation total=%d, want %d, deficit=%t", total, want, deficit)
+	}
+	var stale int
+	must(t, c.index.db.QueryRow("SELECT COUNT(*) FROM entries WHERE home=? AND path IN (?,?,?)", []byte(home), []byte("old"), []byte("gone"), []byte("old/")).Scan(&stale))
+	if stale != 0 {
+		t.Fatalf("stale index rows remain: %d", stale)
 	}
 }
 
@@ -167,12 +203,29 @@ func TestPendingLimitAllowsDuplicateAndIgnoredEvents(t *testing.T) {
 	}
 	w.record(1, unix.IN_MODIFY, "1")
 	w.record(2, unix.IN_IGNORED, "")
-	if w.window.firstLoss != "" || len(w.pending) != maxPendingPaths {
-		t.Fatal("existing paths and unrelated removals should not exceed the budget")
+	if w.window.firstLoss != "" || len(w.pending) != 1 || w.pending[root] != recursive {
+		t.Fatalf("file churn should coalesce to its watched directory: %+v", w.pending)
 	}
-	w.record(1, unix.IN_CREATE, "another")
-	if w.window.firstLoss != "pending_path_limit" || w.window.pathOverflows != 1 || len(w.pending) != 0 {
-		t.Fatal("missing fallback for a new path beyond the budget")
+}
+
+func TestPendingBudgetCoalescesOnlyBusyHome(t *testing.T) {
+	const home = "/home/busy"
+	watches := make(map[int]map[watchTarget]struct{}, maxPendingPaths+1)
+	for i := range maxPendingPaths + 1 {
+		target := watchTarget{home, filepath.Join("dir", strconv.Itoa(i))}
+		watches[i+1] = map[watchTarget]struct{}{target: {}}
+	}
+	watches[maxPendingPaths+2] = map[watchTarget]struct{}{{home: "/home/quiet", path: "kept"}: {}}
+	quiet := watchTarget{"/home/quiet", "kept"}
+	w := &watcher{byWD: watches, pending: map[watchTarget]scanMode{quiet: shallowDirectory}}
+	for wd := 1; wd <= maxPendingPaths+1; wd++ {
+		w.record(wd, unix.IN_MODIFY, "file")
+	}
+	if w.window.firstLoss != "" || w.window.coalescedHomes != 1 {
+		t.Fatalf("unexpected budget state %+v", w.window)
+	}
+	if w.pending[watchTarget{home, "."}] != recursive || w.pending[quiet] != shallowDirectory {
+		t.Fatalf("coalescing dropped another home's work: %+v", w.pending)
 	}
 }
 
@@ -222,7 +275,7 @@ func TestCalibrationPrunesMovedDirectoriesAndWatchesReplacements(t *testing.T) {
 	deadline := time.Now().Add(3 * time.Second)
 	for time.Now().Before(deadline) {
 		paths, _ := c.watcher.drain()
-		if _, ok := paths[watchTarget{home, "old/new"}]; ok {
+		if _, ok := paths[watchTarget{home, "old"}]; ok {
 			return
 		}
 		time.Sleep(time.Millisecond)

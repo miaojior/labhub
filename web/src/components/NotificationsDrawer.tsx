@@ -255,14 +255,9 @@ export function NotificationsDrawer({
                     </div>
 
                     <div className="icps-notif-item-times tabular-nums">
-                      <Typography.Text type="secondary" style={{ fontSize: 11 }}>
-                        {t('notifications.mobileLastAt', {
-                          time: formatBeijingDateTime(row.last_at),
-                        })}
-                      </Typography.Text>
-                      <Typography.Text type="secondary" style={{ fontSize: 11 }}>
-                        {t('notifications.mobileFirstAt', {
-                          time: formatBeijingDateTime(row.first_at),
+                      <Typography.Text strong style={{ fontSize: 11 }}>
+                        {t('notifications.mobileOccurredAt', {
+                          time: formatBeijingDateTime(row.occurred_at),
                         })}
                       </Typography.Text>
                     </div>

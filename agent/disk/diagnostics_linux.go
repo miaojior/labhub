@@ -82,7 +82,7 @@ func directoryPrefix(path string) string {
 
 func (r *eventReport) record(dir watchTarget, mask uint32, added, child bool) {
 	r.total.count(mask, added)
-	if child && added && len(r.changedDirs) < 1024 {
+	if child && mask&(unix.IN_CREATE|unix.IN_MOVED_TO|unix.IN_DELETE|unix.IN_MOVED_FROM|unix.IN_MODIFY|unix.IN_CLOSE_WRITE|unix.IN_ATTRIB) != 0 && len(r.changedDirs) < 1024 {
 		r.changedDirs[dir] = true
 	}
 	if mask&(unix.IN_DELETE_SELF|unix.IN_MOVE_SELF) != 0 && r.changedDirs[dir] {

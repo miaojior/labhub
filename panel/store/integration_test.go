@@ -88,7 +88,7 @@ func TestPostgresAgentAlertsDeduplicateAndExpire(t *testing.T) {
 		t.Fatal(err)
 	}
 	first := now.Add(-time.Minute)
-	item := &protocol.AgentAlert{Component: "disk", Code: "inotify_watch_limit", FirstAtNs: first.UnixNano(), LastAtNs: first.UnixNano()}
+	item := &protocol.AgentAlert{Component: "disk", Code: "inotify_watch_limit", OccurredAtNs: first.UnixNano(), OccurrenceId: "event-1"}
 	report := func(items ...*protocol.AgentAlert) {
 		t.Helper()
 		batch := &protocol.Batch{Identity: identity, SentAtNs: now.UnixNano(), Alerts: items}
@@ -96,11 +96,11 @@ func TestPostgresAgentAlertsDeduplicateAndExpire(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	report(item, &protocol.AgentAlert{Component: "disk", Code: "arbitrary_unrecognized_code", FirstAtNs: first.UnixNano(), LastAtNs: first.UnixNano()})
-	report(&protocol.AgentAlert{Component: "disk", Code: item.Code, FirstAtNs: now.UnixNano(), LastAtNs: now.UnixNano()})
+	report(item, &protocol.AgentAlert{Component: "disk", Code: "arbitrary_unrecognized_code", OccurredAtNs: first.UnixNano()})
+	report(&protocol.AgentAlert{Component: "disk", Code: item.Code, OccurredAtNs: now.UnixNano(), OccurrenceId: "event-2"})
 	report(item)
 	result, err := db.Notifications(ctx, Selection{Limit: 8, Servers: []int64{id}}, now)
-	if err != nil || len(result.Rows) != 1 {
+	if err != nil || len(result.Rows) != 2 {
 		t.Fatalf("alerts = %+v, error = %v", result, err)
 	}
 	var row struct {
@@ -110,19 +110,38 @@ func TestPostgresAgentAlertsDeduplicateAndExpire(t *testing.T) {
 		DisplayName string    `json:"display_name"`
 		Severity    string    `json:"severity"`
 		Code        string    `json:"code"`
-		First       time.Time `json:"first_at"`
-		Last        time.Time `json:"last_at"`
+		OccurredAt  time.Time `json:"occurred_at"`
 	}
 	if err := json.Unmarshal(result.Rows[0], &row); err != nil {
 		t.Fatal(err)
 	}
+	var apiRow map[string]json.RawMessage
+	if err := json.Unmarshal(result.Rows[0], &apiRow); err != nil {
+		t.Fatal(err)
+	}
+	if _, exists := apiRow["first_at"]; exists {
+		t.Fatalf("obsolete first_at is present in notification response: %s", result.Rows[0])
+	}
+	if _, exists := apiRow["last_at"]; exists {
+		t.Fatalf("obsolete last_at is present in notification response: %s", result.Rows[0])
+	}
 	if row.ID == "" || row.Source != "agent" || row.Server != strconv.FormatInt(id, 10) || row.DisplayName != "fixture" || row.Severity != "warning" ||
-		row.Code != item.Code || !row.First.Equal(first) || !row.Last.Equal(now) {
+		row.Code != item.Code || !row.OccurredAt.Equal(now) {
 		t.Fatalf("unexpected alert: %+v", row)
+	}
+	if err := json.Unmarshal(result.Rows[1], &row); err != nil || !row.OccurredAt.Equal(first) {
+		t.Fatalf("older distinct alert missing or changed: %+v, error=%v", row, err)
 	}
 	result, err = db.Notifications(ctx, Selection{Limit: 8, Servers: []int64{id + 1}}, now)
 	if err != nil || len(result.Rows) != 0 {
 		t.Fatalf("unexpected results for other server: %+v, %v", result, err)
+	}
+	legacy := &protocol.AgentAlert{Component: "disk", Code: item.Code, OccurredAtNs: first.Add(-time.Minute).UnixNano()}
+	report(legacy)
+	report(legacy)
+	result, err = db.Notifications(ctx, Selection{Limit: 8, Servers: []int64{id}}, now)
+	if err != nil || len(result.Rows) != 3 {
+		t.Fatalf("expected one additional notification after legacy retry, got %d total: %v", len(result.Rows), err)
 	}
 	expired := now.AddDate(0, 0, 31)
 	if err := db.Maintain(ctx, expired); err != nil {
@@ -138,7 +157,7 @@ func TestPostgresNotificationsSupportGlobalSources(t *testing.T) {
 	ctx, db := postgresTestStore(t)
 	now := time.Date(2026, 12, 7, 4, 0, 0, 0, time.UTC)
 	if err := pgx.BeginFunc(ctx, db.pool, func(tx pgx.Tx) error {
-		item := notification{Source: "panel", Component: "test", Code: "fixture", Severity: "warning", FirstAt: now, LastAt: now}
+		item := notification{Source: "panel", Component: "test", Code: "fixture", Severity: "warning", OccurredAt: now}
 		if err := storeNotification(ctx, tx, item, now); err != nil {
 			return err
 		}

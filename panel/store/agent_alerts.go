@@ -16,13 +16,12 @@ func storeAgentAlerts(ctx context.Context, tx pgx.Tx, id int64, items []*protoco
 		if severity == "" {
 			continue
 		}
-		first, firstErr := sampleTime(item.FirstAtNs, now)
-		last, lastErr := sampleTime(item.LastAtNs, now)
-		if firstErr != nil || lastErr != nil || first.After(last) {
+		occurredAt, timeErr := sampleTime(item.GetOccurredAtNs(), now)
+		if timeErr != nil {
 			continue
 		}
 		record := notification{Source: "agent", ServerID: &id, Component: item.Component,
-			Code: item.Code, Severity: severity, FirstAt: first, LastAt: last}
+			Code: item.Code, Severity: severity, OccurredAt: occurredAt, OccurrenceID: item.GetOccurrenceId()}
 		if err := storeNotification(ctx, tx, record, now); err != nil {
 			return err
 		}

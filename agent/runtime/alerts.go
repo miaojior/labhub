@@ -2,8 +2,12 @@ package runtime
 
 import (
 	"cmp"
+	"crypto/rand"
+	"encoding/binary"
+	"encoding/hex"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"google.golang.org/protobuf/proto"
@@ -12,17 +16,14 @@ import (
 	"icps-labhub/protocol"
 )
 
-type alertKey struct {
-	component string
-	code      alert.Code
-}
-
 // alertBuffer holds one pending observation per supported condition. Each
 // observation is immutable once a batch can reference it.
 type alertBuffer struct {
 	mu      sync.Mutex
-	pending map[alertKey]*protocol.AgentAlert
+	pending map[string]*protocol.AgentAlert
 }
+
+var fallbackOccurrenceID atomic.Uint64
 
 func (b *alertBuffer) add(component string, code alert.Code) {
 	if alert.Severity(component, code) == "" {
@@ -31,16 +32,18 @@ func (b *alertBuffer) add(component string, code alert.Code) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if b.pending == nil {
-		b.pending = make(map[alertKey]*protocol.AgentAlert)
+		b.pending = make(map[string]*protocol.AgentAlert)
 	}
 	at := time.Now().UnixNano()
-	key := alertKey{component, code}
-	item := &protocol.AgentAlert{Component: component, Code: string(code), FirstAtNs: at, LastAtNs: at}
-	if prior := b.pending[key]; prior != nil {
-		item.FirstAtNs = min(prior.FirstAtNs, at)
-		item.LastAtNs = max(prior.LastAtNs, at)
+	var identity [16]byte
+	if _, err := rand.Read(identity[:]); err != nil {
+		binary.BigEndian.PutUint64(identity[:8], uint64(at))
+		binary.BigEndian.PutUint64(identity[8:], fallbackOccurrenceID.Add(1))
 	}
-	b.pending[key] = item
+	occurrenceID := hex.EncodeToString(identity[:])
+	b.pending[occurrenceID] = &protocol.AgentAlert{
+		Component: component, Code: string(code), OccurredAtNs: at, OccurrenceId: occurrenceID,
+	}
 }
 
 func (b *alertBuffer) snapshot(maxBytes int) []*protocol.AgentAlert {
@@ -54,7 +57,7 @@ func (b *alertBuffer) snapshot(maxBytes int) []*protocol.AgentAlert {
 		items = append(items, item)
 	}
 	slices.SortFunc(items, func(a, b *protocol.AgentAlert) int {
-		return cmp.Or(cmp.Compare(a.FirstAtNs, b.FirstAtNs), cmp.Compare(a.Component, b.Component), cmp.Compare(a.Code, b.Code))
+		return cmp.Or(cmp.Compare(a.OccurredAtNs, b.OccurredAtNs), cmp.Compare(a.Component, b.Component), cmp.Compare(a.Code, b.Code))
 	})
 	for i, item := range items {
 		maxBytes -= proto.Size(item) + 6
@@ -69,9 +72,8 @@ func (b *alertBuffer) acknowledge(items []*protocol.AgentAlert) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	for _, item := range items {
-		key := alertKey{item.Component, alert.Code(item.Code)}
-		if b.pending[key] == item {
-			delete(b.pending, key)
+		if b.pending[item.OccurrenceId] == item {
+			delete(b.pending, item.OccurrenceId)
 		}
 	}
 }

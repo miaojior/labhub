@@ -1845,8 +1845,8 @@ type AgentAlert struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Component     string                 `protobuf:"bytes,1,opt,name=component,proto3" json:"component,omitempty"`
 	Code          string                 `protobuf:"bytes,2,opt,name=code,proto3" json:"code,omitempty"`
-	FirstAtNs     int64                  `protobuf:"varint,3,opt,name=first_at_ns,json=firstAtNs,proto3" json:"first_at_ns,omitempty"`
-	LastAtNs      int64                  `protobuf:"varint,4,opt,name=last_at_ns,json=lastAtNs,proto3" json:"last_at_ns,omitempty"`
+	OccurredAtNs  int64                  `protobuf:"varint,3,opt,name=occurred_at_ns,json=occurredAtNs,proto3" json:"occurred_at_ns,omitempty"`
+	OccurrenceId  string                 `protobuf:"bytes,5,opt,name=occurrence_id,json=occurrenceId,proto3" json:"occurrence_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1895,18 +1895,18 @@ func (x *AgentAlert) GetCode() string {
 	return ""
 }
 
-func (x *AgentAlert) GetFirstAtNs() int64 {
+func (x *AgentAlert) GetOccurredAtNs() int64 {
 	if x != nil {
-		return x.FirstAtNs
+		return x.OccurredAtNs
 	}
 	return 0
 }
 
-func (x *AgentAlert) GetLastAtNs() int64 {
+func (x *AgentAlert) GetOccurrenceId() string {
 	if x != nil {
-		return x.LastAtNs
+		return x.OccurrenceId
 	}
-	return 0
+	return ""
 }
 
 type Batch struct {
@@ -2256,14 +2256,13 @@ const file_protocol_icps_proto_rawDesc = "" +
 	"\x10_available_bytes\"_\n" +
 	"\x12FilesystemSnapshot\x12\x17\n" +
 	"\atime_ns\x18\x01 \x01(\x03R\x06timeNs\x120\n" +
-	"\x06mounts\x18\x02 \x03(\v2\x18.icps.v1.FilesystemMountR\x06mounts\"|\n" +
+	"\x06mounts\x18\x02 \x03(\v2\x18.icps.v1.FilesystemMountR\x06mounts\"\x8f\x01\n" +
 	"\n" +
 	"AgentAlert\x12\x1c\n" +
 	"\tcomponent\x18\x01 \x01(\tR\tcomponent\x12\x12\n" +
-	"\x04code\x18\x02 \x01(\tR\x04code\x12\x1e\n" +
-	"\vfirst_at_ns\x18\x03 \x01(\x03R\tfirstAtNs\x12\x1c\n" +
-	"\n" +
-	"last_at_ns\x18\x04 \x01(\x03R\blastAtNs\"\xb5\x04\n" +
+	"\x04code\x18\x02 \x01(\tR\x04code\x12$\n" +
+	"\x0eoccurred_at_ns\x18\x03 \x01(\x03R\foccurredAtNs\x12#\n" +
+	"\roccurrence_id\x18\x05 \x01(\tR\foccurrenceIdJ\x04\b\x04\x10\x05\"\xb5\x04\n" +
 	"\x05Batch\x12-\n" +
 	"\bidentity\x18\x01 \x01(\v2\x11.icps.v1.IdentityR\bidentity\x12\x1c\n" +
 	"\n" +

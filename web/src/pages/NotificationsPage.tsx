@@ -317,20 +317,9 @@ export function NotificationsPage({
         },
       },
       {
-        title: t('notifications.col.firstAt'),
-        dataIndex: 'first_at',
-        key: 'first_at',
-        width: 172,
-        render: (val: string) => (
-          <Typography.Text type="secondary" className="tabular-nums">
-            {formatBeijingDateTime(val)}
-          </Typography.Text>
-        ),
-      },
-      {
-        title: t('notifications.col.lastAt'),
-        dataIndex: 'last_at',
-        key: 'last_at',
+        title: t('notifications.col.occurredAt'),
+        dataIndex: 'occurred_at',
+        key: 'occurred_at',
         width: 172,
         render: (val: string) => (
           <Typography.Text strong className="tabular-nums">
@@ -531,13 +520,8 @@ export function NotificationsPage({
 
                     <div className="icps-notif-item-times tabular-nums">
                       <Typography.Text strong style={{ fontSize: 11 }}>
-                        {t('notifications.mobileLastAt', {
-                          time: formatBeijingDateTime(row.last_at),
-                        })}
-                      </Typography.Text>
-                      <Typography.Text type="secondary" style={{ fontSize: 11 }}>
-                        {t('notifications.mobileFirstAt', {
-                          time: formatBeijingDateTime(row.first_at),
+                        {t('notifications.mobileOccurredAt', {
+                          time: formatBeijingDateTime(row.occurred_at),
                         })}
                       </Typography.Text>
                     </div>

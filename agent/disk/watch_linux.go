@@ -19,8 +19,7 @@ import (
 type scanMode uint8
 
 const (
-	changedEntry scanMode = iota
-	shallowDirectory
+	shallowDirectory scanMode = iota
 	recursive
 )
 
@@ -36,9 +35,9 @@ type registration struct {
 
 // Counts since the last drain, including events that arrived during a scan.
 type eventWindow struct {
-	events, ignored, peak                     int
-	kernelOverflows, pathOverflows, malformed int
-	firstLoss                                 string
+	events, ignored, peak                      int
+	kernelOverflows, coalescedHomes, malformed int
+	firstLoss                                  string
 }
 
 type watchStats struct {
@@ -266,10 +265,6 @@ func (w *watcher) record(wd int, mask uint32, name string) {
 		w.eventsLost("kernel_queue_overflow")
 		return
 	}
-	mode := changedEntry
-	if mask&(unix.IN_IGNORED|unix.IN_UNMOUNT) != 0 || mask&unix.IN_ISDIR != 0 && mask&(unix.IN_MOVED_TO|unix.IN_CREATE) != 0 {
-		mode = recursive
-	}
 	for registered := range w.byWD[wd] {
 		if mask&unix.IN_IGNORED != 0 {
 			delete(w.byHome[registered.home], registered.path)
@@ -277,35 +272,62 @@ func (w *watcher) record(wd int, mask uint32, name string) {
 		if w.window.firstLoss != "" && w.diagnostics == nil {
 			continue
 		}
-		target := registered
-		if name != "" {
-			target.path = filepath.Join(target.path, name)
-		}
-		if w.ignored[filepath.Join(target.home, target.path)] {
+		if name != "" && w.ignored[filepath.Join(registered.home, filepath.Join(registered.path, name))] {
 			continue
 		}
-		previous, exists := w.pending[target]
 		if w.diagnostics != nil {
-			admitted := w.window.firstLoss == "" && !exists && len(w.pending) < maxPendingPaths
-			w.diagnostics.record(registered, mask, admitted, name != "")
+			w.diagnostics.record(registered, mask, false, name != "")
 		}
 		if w.window.firstLoss != "" {
 			continue
 		}
-		if !exists && len(w.pending) >= maxPendingPaths {
-			w.window.pathOverflows++
-			w.eventsLost("pending_path_limit")
-			continue
-		}
-		if !exists || mode > previous {
-			w.pending[target] = mode
-			w.window.peak = max(w.window.peak, len(w.pending))
+		if registered.path == "." && (name != "" || mask&(unix.IN_DELETE_SELF|unix.IN_MOVE_SELF|unix.IN_UNMOUNT) != 0) {
+			w.enqueue(registered, recursive)
+		} else {
+			w.enqueue(registered, shallowDirectory)
 		}
 	}
 	if mask&unix.IN_IGNORED != 0 {
 		w.window.ignored++
 		delete(w.byWD, wd)
 	}
+}
+
+// enqueue bounds memory by folding a busy home's work into a single root
+// calibration marker. Event loss is reserved for kernel-level uncertainty.
+func (w *watcher) enqueue(target watchTarget, mode scanMode) {
+	if mode == shallowDirectory {
+		for path := target.path; ; path = filepath.Dir(path) {
+			if existing, ok := w.pending[watchTarget{target.home, path}]; ok && existing == recursive {
+				return
+			}
+			if path == "." {
+				break
+			}
+		}
+	}
+	if current, ok := w.pending[target]; ok {
+		if mode <= current {
+			return
+		}
+		w.pending[target] = mode
+	}
+	if _, ok := w.pending[target]; ok {
+		return
+	}
+	if len(w.pending) >= maxPendingPaths {
+		for pending := range w.pending {
+			if pending.home == target.home {
+				delete(w.pending, pending)
+			}
+		}
+		w.pending[watchTarget{target.home, "."}] = recursive
+		w.window.coalescedHomes++
+		w.window.peak = max(w.window.peak, len(w.pending))
+		return
+	}
+	w.pending[target] = mode
+	w.window.peak = max(w.window.peak, len(w.pending))
 }
 
 // eventsLost requires the watcher lock.

@@ -608,7 +608,7 @@ export const enUSMessages: Record<MessageKey, string> = {
 
   // Notification Center
   'notifications.historicalNotice':
-    'Records are merged by source, server, component, and code, ordered by most recent occurrence. A record indicates an event occurred in the past and does not imply an ongoing fault.',
+    'Records are ordered by most recent occurrence. A record indicates an event occurred in the past and does not imply an ongoing fault.',
   'notifications.historicalNoticeShort':
     'Records indicate past events and do not imply an ongoing fault.',
   'notifications.apiUnavailableTitle': 'Notifications API unavailable',
@@ -616,7 +616,7 @@ export const enUSMessages: Record<MessageKey, string> = {
     'This Panel backend does not expose the notifications endpoint (HTTP 404). Please upgrade the backend and try again.',
   'notifications.drawerTitle': 'Recent Notifications',
   'notifications.drawerSubtitle':
-    'Latest {count, plural, one {# merged notification} other {# merged notifications}}',
+    'Latest {count, plural, one {# notification} other {# notifications}}',
   'notifications.viewAll': 'View all notifications',
   'notifications.drawerEmptyTitle': 'No notifications',
   'notifications.drawerEmptyDesc': 'No notifications have been recorded.',
@@ -631,16 +631,14 @@ export const enUSMessages: Record<MessageKey, string> = {
   'notifications.refreshing': 'Refreshing...',
   'notifications.tableTitle': 'Notifications',
   'notifications.tableSubtitle':
-    'Merged by source, server, component, and code; most recent first',
+    'Each notification occurrence is listed separately; most recent first',
   'notifications.col.source': 'Source',
   'notifications.col.server': 'Server',
   'notifications.col.severity': 'Severity',
   'notifications.col.component': 'Component',
   'notifications.col.content': 'Notification',
-  'notifications.col.firstAt': 'First Occurred (Beijing Time)',
-  'notifications.col.lastAt': 'Last Occurred (Beijing Time)',
-  'notifications.mobileFirstAt': 'First: {time}',
-  'notifications.mobileLastAt': 'Last: {time}',
+  'notifications.col.occurredAt': 'Occurred (Beijing Time)',
+  'notifications.mobileOccurredAt': 'Occurred: {time}',
   'notifications.source.agent': 'Agent',
   'notifications.source.panel': 'Panel',
   'notifications.severity.warning': 'Warning',
